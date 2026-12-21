@@ -88,12 +88,24 @@ export const api = {
   runs: (incidentId: string) => apiFetch<AgentRun[]>(`/incidents/${incidentId}/runs`),
   run: (id: string) => apiFetch<AgentRun>(`/runs/${id}`),
   approvals: (status?: string) => apiFetch<Approval[]>(status ? `/approvals?status=${status}` : "/approvals"),
-  reviewApproval: (id: string, body: { status: string; edited_draft?: string }) =>
-    apiFetch<Approval>(`/approvals/${id}/review`, { method: "POST", body: JSON.stringify(body) }),
+  reviewApproval: (id: string, body: { status: string; edited_draft?: string }, adminKey: string) =>
+    apiFetch<Approval>(`/approvals/${id}/review`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      headers: { "X-Admin-Key": adminKey },
+    }),
   metrics: () => apiFetch<Metrics>("/metrics"),
   triggerCheck: () => apiFetch<unknown>("/check", { method: "POST" }),
-  runAgent: (incidentId: string) => apiFetch<AgentRun>(`/agent/run/${incidentId}`, { method: "POST" }),
-  processAll: () => apiFetch<unknown>("/agent/process", { method: "POST" }),
+  runAgent: (incidentId: string, adminKey: string) =>
+    apiFetch<AgentRun>(`/agent/run/${incidentId}`, {
+      method: "POST",
+      headers: { "X-Admin-Key": adminKey },
+    }),
+  processAll: (adminKey: string) =>
+    apiFetch<unknown>("/agent/process", {
+      method: "POST",
+      headers: { "X-Admin-Key": adminKey },
+    }),
   simulate: (type: string, adminKey: string) =>
     apiFetch<{ incident_id: string }>(`/simulate?type=${type}`, {
       method: "POST",

@@ -2,12 +2,13 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import process_open_incidents, run_agent
 from app.checker import run_all_checks
+from app.config import settings
 from app.database import get_db
 from app.models import (
     AgentRun,
@@ -109,7 +110,12 @@ async def list_approvals(
     return result.scalars().all()
 
 
-@router.post("/approvals/{approval_id}/review", response_model=ApprovalQueueOut)
+def _require_admin(x_admin_key: str = Header(default="")):
+    if x_admin_key != settings.admin_key:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+
+
+@router.post("/approvals/{approval_id}/review", response_model=ApprovalQueueOut, dependencies=[Depends(_require_admin)])
 async def review_approval(approval_id: UUID, action: ApprovalAction, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(ApprovalQueueItem).where(ApprovalQueueItem.id == approval_id))
     item = result.scalar_one_or_none()
@@ -193,7 +199,7 @@ async def trigger_check(db: AsyncSession = Depends(get_db)):
 # ── Agent ───────────────────────────────────────────────────────────────────
 
 
-@router.post("/agent/run/{incident_id}", response_model=AgentRunOut)
+@router.post("/agent/run/{incident_id}", response_model=AgentRunOut, dependencies=[Depends(_require_admin)])
 async def trigger_agent_run(incident_id: UUID, db: AsyncSession = Depends(get_db)):
     """Run the agent on a single incident."""
     result = await db.execute(select(Incident).where(Incident.id == incident_id))
@@ -202,7 +208,7 @@ async def trigger_agent_run(incident_id: UUID, db: AsyncSession = Depends(get_db
     return await run_agent(db, incident_id)
 
 
-@router.post("/agent/process")
+@router.post("/agent/process", dependencies=[Depends(_require_admin)])
 async def trigger_agent_process(db: AsyncSession = Depends(get_db)):
     """Run the agent on all open incidents."""
     return await process_open_incidents(db)

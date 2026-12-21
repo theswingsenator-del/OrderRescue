@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "../lib/api";
+import { getAdminKey, setAdminKey as saveAdminKey } from "../lib/admin-key";
 
 const PROBLEM_TYPES = [
   { value: "stuck_order", label: "Stuck Order", desc: "Paid 48+ hours ago, never shipped" },
@@ -25,12 +26,14 @@ const STEP_LABEL: Record<Step, string> = {
 export default function SimulatePage() {
   const router = useRouter();
   const [type, setType] = useState("stuck_order");
-  const [adminKey, setAdminKey] = useState("");
+  const [adminKey, setAdminKeyState] = useState("");
   const [step, setStep] = useState<Step>("idle");
   const [incidentId, setIncidentId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [log, setLog] = useState<string[]>([]);
 
+  useEffect(() => { setAdminKeyState(getAdminKey()); }, []);
+  const handleKeyChange = (v: string) => { setAdminKeyState(v); saveAdminKey(v); };
   const addLog = (msg: string) => setLog((prev) => [...prev, `${new Date().toLocaleTimeString()} — ${msg}`]);
 
   const simulate = async () => {
@@ -53,7 +56,7 @@ export default function SimulatePage() {
 
       setStep("running");
       addLog("Running agent on incident...");
-      await api.runAgent(incident_id);
+      await api.runAgent(incident_id, adminKey);
       addLog("Agent run complete. Check trace viewer for details.");
 
       setStep("done");
@@ -106,7 +109,7 @@ export default function SimulatePage() {
         <input
           type="password"
           value={adminKey}
-          onChange={(e) => setAdminKey(e.target.value)}
+          onChange={(e) => handleKeyChange(e.target.value)}
           placeholder="Enter admin key"
           className="w-full rounded border px-3 py-2 text-sm"
           style={{ borderColor: "var(--border)", background: "var(--background)" }}

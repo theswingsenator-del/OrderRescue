@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, Approval } from "../lib/api";
+import { getAdminKey, setAdminKey } from "../lib/admin-key";
 import { Badge, ago } from "../page";
 
 const ACTION_LABEL: Record<string, string> = {
@@ -20,6 +21,7 @@ export default function ApprovalsPage() {
   const [editing, setEditing] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [adminKey, setKey] = useState("");
 
   const load = () => {
     setLoading(true);
@@ -30,12 +32,13 @@ export default function ApprovalsPage() {
       .finally(() => setLoading(false));
   };
 
+  useEffect(() => { setKey(getAdminKey()); }, []);
   useEffect(() => { load(); }, [filter]);
 
   const review = async (id: string, status: string, edited?: string) => {
     setSubmitting(true);
     try {
-      await api.reviewApproval(id, { status, edited_draft: edited });
+      await api.reviewApproval(id, { status, edited_draft: edited }, adminKey);
       setEditing(null);
       load();
     } catch (e: unknown) {
@@ -64,6 +67,17 @@ export default function ApprovalsPage() {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="mb-4">
+        <input
+          type="password"
+          value={adminKey}
+          onChange={(e) => { setKey(e.target.value); setAdminKey(e.target.value); }}
+          placeholder="Admin key required to approve/reject"
+          className="w-full max-w-xs rounded border px-3 py-1.5 text-sm"
+          style={{ borderColor: "var(--border)", background: "var(--background)" }}
+        />
       </div>
 
       {error && (

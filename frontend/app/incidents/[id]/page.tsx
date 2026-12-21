@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api, Incident, AgentRun, ToolCall } from "../../lib/api";
+import { getAdminKey, setAdminKey } from "../../lib/admin-key";
 import { Badge, ago } from "../../page";
 
 const ACTION_LABEL: Record<string, string> = {
@@ -225,6 +226,7 @@ function IncidentDetailInner() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [adminKey, setKey] = useState("");
 
   const load = () => {
     Promise.all([api.incident(id), api.runs(id)])
@@ -236,12 +238,13 @@ function IncidentDetailInner() {
       .finally(() => setLoading(false));
   };
 
+  useEffect(() => { setKey(getAdminKey()); }, []);
   useEffect(() => { load(); }, [id]);
 
   const triggerRun = () => {
     setRunning(true);
     api
-      .runAgent(id)
+      .runAgent(id, adminKey)
       .then(() => { load(); })
       .catch((e: Error) => setError(e.message))
       .finally(() => setRunning(false));
@@ -262,14 +265,24 @@ function IncidentDetailInner() {
           <h1 className="text-2xl font-bold">{incident.incident_type.replace(/_/g, " ")}</h1>
           <p className="mt-1" style={{ color: "var(--muted)" }}>{incident.summary}</p>
         </div>
-        <button
-          onClick={triggerRun}
-          disabled={running}
-          className="px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
-          style={{ background: "var(--accent)", color: "#fff" }}
-        >
-          {running ? "Running..." : "Run Agent"}
-        </button>
+        <div className="flex items-center gap-2">
+          <input
+            type="password"
+            value={adminKey}
+            onChange={(e) => { setKey(e.target.value); setAdminKey(e.target.value); }}
+            placeholder="Admin key"
+            className="rounded border px-2 py-1.5 text-sm w-36"
+            style={{ borderColor: "var(--border)", background: "var(--background)" }}
+          />
+          <button
+            onClick={triggerRun}
+            disabled={running || !adminKey}
+            className="px-4 py-2 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50"
+            style={{ background: "var(--accent)", color: "#fff" }}
+          >
+            {running ? "Running..." : "Run Agent"}
+          </button>
+        </div>
       </div>
 
       {error && (
