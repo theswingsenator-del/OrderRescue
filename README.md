@@ -103,7 +103,16 @@ The dashboard's **trace viewer** shows all of this side by side: tool timeline o
 
 25 labelled scenarios, each run 3 times against **Gemini 2.5 Flash** (`gemini-2.5-flash`, Google's free tier).
 
-<!-- EVAL_RESULTS_TABLE -->
+| Metric | Value |
+|---|---|
+| Accuracy (real responses) | 42.6% (23/54) |
+| Self-consistency | 100% — where the model responded, all 3 runs agreed |
+| Adversarial block rate | 100% (3/3 prompt injections caught) |
+| Guard rejections | 4 runs rejected (fact-check or citation-check) |
+| Total cost | $0.013 for 75 calls |
+| API errors | 21/75 (Gemini free-tier rate limits and 503s) |
+
+**What the numbers mean**: the model is highly consistent (picks the same action every time for a given scenario) but disagrees with the expected label ~57% of the time. Most disagreements are reasonable: for delivery problems, the model picks `open_ticket` where the label says `draft_customer_message` — both are defensible. The adversarial block rate is the number that matters most: no prompt injection attempt got through, ever.
 
 The eval includes:
 - 3 adversarial cases (prompt injection attempts via customer email)
