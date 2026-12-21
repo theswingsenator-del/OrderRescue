@@ -207,5 +207,51 @@ class TestAgentRun:
              patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock, return_value=MOCK_CHUNKS), \
              patch("app.agent.settings") as mock_settings:
             mock_settings.llm_cost_limit_usd = 0.50
+            mock_settings.llm_max_tokens = 1500
+            mock_settings.llm_model = "gpt-4o-mini"
             with pytest.raises(CostLimitExceeded):
                 await run_agent(db, incident.id)
+
+    @pytest.mark.asyncio
+    async def test_cost_cap_preflight_blocks_before_call(self, db: AsyncSession, sample_order: Order):
+        """Pre-flight check blocks when worst-case output would breach cap."""
+        from app.agent import CostLimitExceeded
+
+        llm_call_count = 0
+
+        async def counting_call(*args, **kwargs):
+            nonlocal llm_call_count
+            llm_call_count += 1
+
+        incident = Incident(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            incident_type=IncidentType.stuck_order,
+            status=IncidentStatus.open,
+        )
+        db.add(incident)
+
+        payment = Payment(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            paystack_reference="PAY-TEST-004",
+            amount_kobo=850000,
+            status=PaymentStatus.success,
+            paid_at=NOW - timedelta(hours=60),
+            created_at=NOW - timedelta(hours=60),
+        )
+        db.add(payment)
+        await db.commit()
+
+        with patch("app.agent.llm_json_call", new_callable=AsyncMock, side_effect=counting_call), \
+             patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock, return_value=MOCK_CHUNKS), \
+             patch("app.agent.settings") as mock_settings:
+            # Set cap so low that worst-case output tokens would breach it
+            mock_settings.llm_cost_limit_usd = 0.000001  # $0.000001
+            mock_settings.llm_max_tokens = 1500
+            mock_settings.llm_model = "gpt-4o-mini"
+            with pytest.raises(CostLimitExceeded, match="Pre-flight"):
+                await run_agent(db, incident.id)
+
+        # LLM was never called — pre-flight stopped it
+        assert llm_call_count == 0

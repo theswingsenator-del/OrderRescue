@@ -180,19 +180,38 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
     chunks = await retrieve_policy_chunks(db, query)
 
     # DECIDE
-    agent_output, llm_meta = await _decide(incident, tool_calls, chunks)
-
-    # Cost cap: halt if exceeded
     cost_limit = settings.llm_cost_limit_usd
-    if cost_limit > 0 and llm_meta["cost_usd"] > cost_limit:
-        raise CostLimitExceeded(f"Run cost ${llm_meta['cost_usd']:.4f} exceeds limit ${cost_limit:.4f}")
+    accumulated_cost = 0.0
+
+    def _check_cost_before(max_tokens: int, model: str = settings.llm_model):
+        """Pre-flight: estimate worst-case cost and reject if it would breach the cap."""
+        if cost_limit <= 0:
+            return
+        from app.llm import PRICING
+        prices = PRICING.get(model, {"input": 1.0, "output": 3.0})
+        worst_case = (max_tokens * prices["output"]) / 1_000_000
+        if accumulated_cost + worst_case > cost_limit:
+            raise CostLimitExceeded(
+                f"Pre-flight: accumulated ${accumulated_cost:.4f} + worst-case ${worst_case:.4f} "
+                f"would exceed limit ${cost_limit:.4f}"
+            )
+
+    _check_cost_before(settings.llm_max_tokens)
+    agent_output, llm_meta = await _decide(incident, tool_calls, chunks)
+    accumulated_cost = llm_meta["cost_usd"]
+
+    # Post-call check
+    if cost_limit > 0 and accumulated_cost > cost_limit:
+        raise CostLimitExceeded(f"Run cost ${accumulated_cost:.4f} exceeds limit ${cost_limit:.4f}")
 
     # GUARD
     guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
     is_retry = False
     if not guard_result.passed:
-        # One retry with the rejection reason
+        # Pre-flight check before retry
+        _check_cost_before(settings.llm_max_tokens)
+
         is_retry = True
         agent_output, retry_meta = await _decide(
             incident, tool_calls, chunks, retry_reason=guard_result.reason,
@@ -202,10 +221,11 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
         llm_meta["output_tokens"] += retry_meta["output_tokens"]
         llm_meta["cost_usd"] += retry_meta["cost_usd"]
         llm_meta["model"] = retry_meta["model"]
+        accumulated_cost = llm_meta["cost_usd"]
 
-        # Cost cap again after retry
-        if cost_limit > 0 and llm_meta["cost_usd"] > cost_limit:
-            raise CostLimitExceeded(f"Run cost ${llm_meta['cost_usd']:.4f} exceeds limit ${cost_limit:.4f} after retry")
+        # Post-call check after retry
+        if cost_limit > 0 and accumulated_cost > cost_limit:
+            raise CostLimitExceeded(f"Run cost ${accumulated_cost:.4f} exceeds limit ${cost_limit:.4f} after retry")
 
         guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
