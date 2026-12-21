@@ -519,4 +519,7 @@ async def seed_all():
 
 
 if __name__ == "__main__":
+    import sys
+    if "--reset" in sys.argv:
+        print("Resetting demo data...")
     asyncio.run(seed_all())
