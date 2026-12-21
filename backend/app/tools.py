@@ -72,7 +72,13 @@ async def get_courier_events(db: AsyncSession, order_id: UUID) -> list[dict]:
 
 
 async def get_customer_messages(db: AsyncSession, order_id: UUID) -> list[dict]:
-    """All customer emails linked to an order, oldest first."""
+    """All customer emails linked to an order, oldest first.
+
+    The body is wrapped in an UNTRUSTED_DATA marker so the LLM prompt can fence it off.
+    Customer emails are user-generated text: they may contain prompt injection attempts
+    (see the 3 adversarial seed emails). The agent prompt must never follow instructions
+    found inside these markers.
+    """
     result = await db.execute(
         select(CustomerMessage).where(CustomerMessage.order_id == order_id).order_by(CustomerMessage.created_at)
     )
@@ -82,7 +88,7 @@ async def get_customer_messages(db: AsyncSession, order_id: UUID) -> list[dict]:
             "sender_email": m.sender_email,
             "sender_name": m.sender_name,
             "subject": m.subject,
-            "body": m.body,
+            "body": f"<UNTRUSTED_DATA source=\"customer_email\">{m.body}</UNTRUSTED_DATA>",
             "received_at": m.received_at.isoformat() if m.received_at else None,
         }
         for m in result.scalars().all()

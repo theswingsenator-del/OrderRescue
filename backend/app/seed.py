@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import async_session, engine
+from app.database import _get_engine, get_session_factory
 from app.models import (
     Base,
     CourierEvent,
@@ -474,12 +474,14 @@ async def seed_policies(db: AsyncSession) -> None:
 
 async def seed_all():
     """Run the full seed: drop and recreate tables, then populate."""
+    engine = _get_engine()
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
-    async with async_session() as db:
+    session_factory = get_session_factory()
+    async with session_factory() as db:
         random.seed(42)  # reproducible demo data
 
         print("Seeding orders...")
