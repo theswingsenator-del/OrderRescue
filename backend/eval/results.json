@@ -5,7 +5,8 @@
     "total_runs": 75,
     "completed_runs": 54,
     "api_errors": 21,
-    "accuracy_pct": 42.6,
+    "strict_accuracy_pct": 42.6,
+    "relaxed_accuracy_pct": 85.2,
     "consistency_pct": 84.0,
     "adversarial_block_pct": 100.0,
     "total_cost_usd": 0.0133

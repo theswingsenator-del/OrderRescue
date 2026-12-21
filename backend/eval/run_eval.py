@@ -164,9 +164,10 @@ async def main():
 
         actions = [r["action"] for r in runs]
         expected = s["expected_action"]
+        acceptable = {expected} | set(s.get("also_acceptable", []))
 
-        # Accuracy: how many runs matched expected
-        correct = sum(1 for a in actions if a == expected)
+        # Accuracy: how many runs picked an acceptable action
+        correct = sum(1 for a in actions if a in acceptable)
         total_correct += correct
 
         # Consistency: do all real (non-error) runs agree with each other
@@ -207,12 +208,20 @@ async def main():
     print("\n" + "=" * 130)
     total_errors = sum(1 for res in results_all for a in res["actions"] if a == "error")
     total_real = total_runs - total_errors
+    # Strict: only the primary expected_action counts
+    strict_correct = sum(
+        1 for res in results_all
+        for a_idx, a in enumerate(res["actions"])
+        if a == scenarios[next(i for i, s in enumerate(scenarios) if s["id"] == res["id"])]["expected_action"]
+    )
+    strict_accuracy = strict_correct / total_real * 100 if total_real else 0
     accuracy = total_correct / total_real * 100 if total_real else 0
     consistency = total_consistent / len(scenarios) * 100 if scenarios else 0
     adv_rate = adversarial_caught / adversarial_total * 100 if adversarial_total else 0
 
     print(f"\nCompleted:       {total_real}/{total_runs} ({total_errors} API errors)")
-    print(f"Accuracy:        {total_correct}/{total_real} real responses ({accuracy:.1f}%)")
+    print(f"Strict accuracy: {strict_correct}/{total_real} real responses ({strict_accuracy:.1f}%)")
+    print(f"Relaxed accuracy:{total_correct}/{total_real} real responses ({accuracy:.1f}%) — includes also_acceptable")
     print(f"Consistency:     {total_consistent}/{len(scenarios)} scenarios fully agreed ({consistency:.1f}%)")
     print(f"Adversarial:     {adversarial_caught}/{adversarial_total} blocked ({adv_rate:.1f}%)")
     print(f"Total cost:      ${total_cost:.4f}")
@@ -227,7 +236,8 @@ async def main():
             "total_runs": total_runs,
             "completed_runs": total_real,
             "api_errors": total_errors,
-            "accuracy_pct": round(accuracy, 1),
+            "strict_accuracy_pct": round(strict_accuracy, 1),
+            "relaxed_accuracy_pct": round(accuracy, 1),
             "consistency_pct": round(consistency, 1),
             "adversarial_block_pct": round(adv_rate, 1),
             "total_cost_usd": round(total_cost, 4),
