@@ -1,13 +1,12 @@
 """Guard: fact-check the agent's output before it reaches the approval queue.
 
-Two checks:
-  1. FACT CHECK — every concrete fact the agent states (amounts, dates, statuses,
-     names) must appear in the gathered tool data. We extract claims from the
-     agent's output and verify each against the gathered context.
-  2. CITATION CHECK — every policy chunk the agent cites must have been actually
-     retrieved in this run. No hallucinated policy references.
+Four checks, in order:
+  1. NO-POLICY CHECK — if RAG returned nothing, only open_ticket is allowed.
+  2. ACTION-RULE CHECK — each incident type has a whitelist of valid actions.
+  3. FACT CHECK — numbers, order refs, and cited facts must exist in gathered data.
+  4. CITATION CHECK — every cited policy chunk must have been retrieved.
 
-If either check fails, the guard returns a rejection reason. The agent loop gets
+If any check fails, the guard returns a rejection reason. The agent loop gets
 one retry with the reason appended. If the retry also fails, the action is logged
 as rejected and the incident stays open for manual review.
 """
@@ -17,7 +16,42 @@ import logging
 import re
 from dataclasses import dataclass
 
+from app.models import ActionType, IncidentType
+
 logger = logging.getLogger(__name__)
+
+# Which actions each incident type is allowed to produce.
+# Code enforces this — the prompt asks nicely, but the guard is the real defence.
+ALLOWED_ACTIONS: dict[IncidentType, set[ActionType]] = {
+    IncidentType.stuck_order: {
+        ActionType.open_ticket,
+        ActionType.draft_customer_message,
+        ActionType.no_action,
+    },
+    IncidentType.payment_failed: {
+        ActionType.open_ticket,
+        ActionType.retry_payment_link_draft,
+        ActionType.draft_customer_message,
+        ActionType.no_action,
+    },
+    IncidentType.delivery_problem: {
+        ActionType.open_ticket,
+        ActionType.draft_customer_message,
+        ActionType.flag_refund_for_review,
+        ActionType.no_action,
+    },
+    IncidentType.customer_inquiry: {
+        ActionType.open_ticket,
+        ActionType.draft_customer_message,
+        ActionType.no_action,
+    },
+    IncidentType.duplicate_charge: {
+        ActionType.open_ticket,
+        ActionType.flag_refund_for_review,
+        ActionType.draft_customer_message,
+        ActionType.no_action,
+    },
+}
 
 
 @dataclass
@@ -51,6 +85,39 @@ def _extract_numbers(text: str) -> list[str]:
     """Pull all number-like tokens from text, stripping trailing punctuation."""
     raw = re.findall(r"\d[\d,.]*", text)
     return [n.rstrip(",.") for n in raw]
+
+
+def check_no_policy(agent_output: dict, retrieved_chunks: list[dict]) -> GuardResult:
+    """If RAG returned no policy chunks, only open_ticket is safe."""
+    if retrieved_chunks:
+        return GuardResult(passed=True)
+    action_str = agent_output.get("action", "no_action")
+    if action_str in ("open_ticket", "no_action"):
+        return GuardResult(passed=True)
+    return GuardResult(
+        passed=False,
+        reason=f"No policy chunks retrieved — only open_ticket or no_action allowed, got '{action_str}'",
+    )
+
+
+def check_action_rules(agent_output: dict, incident_type: IncidentType) -> GuardResult:
+    """Verify the chosen action is valid for this incident type."""
+    action_str = agent_output.get("action", "no_action")
+    try:
+        action = ActionType(action_str)
+    except ValueError:
+        return GuardResult(passed=False, reason=f"Unknown action: '{action_str}'")
+
+    allowed = ALLOWED_ACTIONS.get(incident_type)
+    if allowed is None:
+        return GuardResult(passed=True)
+    if action not in allowed:
+        allowed_names = ", ".join(a.value for a in allowed)
+        return GuardResult(
+            passed=False,
+            reason=f"Action '{action_str}' not allowed for {incident_type.value}. Allowed: {allowed_names}",
+        )
+    return GuardResult(passed=True)
 
 
 def check_facts(agent_output: dict, tool_calls: list[dict]) -> GuardResult:
@@ -132,13 +199,29 @@ def run_guard(
     agent_output: dict,
     tool_calls: list[dict],
     retrieved_chunks: list[dict],
+    incident_type: IncidentType | None = None,
 ) -> GuardResult:
-    """Run all guard checks. Returns first failure, or passed=True."""
+    """Run all guard checks in order. Returns first failure, or passed=True."""
+    # 1. No-policy check
+    no_policy = check_no_policy(agent_output, retrieved_chunks)
+    if not no_policy.passed:
+        logger.warning("Guard NO-POLICY CHECK failed: %s", no_policy.reason)
+        return no_policy
+
+    # 2. Action-rule check
+    if incident_type is not None:
+        action_rule = check_action_rules(agent_output, incident_type)
+        if not action_rule.passed:
+            logger.warning("Guard ACTION-RULE CHECK failed: %s", action_rule.reason)
+            return action_rule
+
+    # 3. Fact check
     fact_result = check_facts(agent_output, tool_calls)
     if not fact_result.passed:
         logger.warning("Guard FACT CHECK failed: %s", fact_result.reason)
         return fact_result
 
+    # 4. Citation check
     citation_result = check_citations(agent_output, retrieved_chunks)
     if not citation_result.passed:
         logger.warning("Guard CITATION CHECK failed: %s", citation_result.reason)
