@@ -10,6 +10,14 @@ Paystack sends:
 We also detect:
   - Duplicate charges: two successful payments for the same order
   - Abandoned carts: handled by the scheduled checker, not the webhook
+
+Idempotency: Paystack resends a webhook if it doesn't get a quick 200. We store each
+Paystack reference and silently ignore a repeat, so a resend never creates a fake
+duplicate-charge incident.
+
+Note: a production system would also call Paystack's /transaction/verify/:reference
+endpoint to confirm the payment independently of the webhook. This demo trusts the
+webhook after signature verification.
 """
 
 import hashlib
@@ -63,9 +71,18 @@ async def paystack_webhook(
         return {"status": "ignored", "event": event_type}
 
     # Find the order by reference (Paystack sends the reference we gave it)
-    order_ref = data.get("reference", "") or data.get("metadata", {}).get("order_reference", "")
+    paystack_ref = data.get("reference", "")
+    order_ref = paystack_ref or data.get("metadata", {}).get("order_reference", "")
     if not order_ref:
         raise HTTPException(status_code=400, detail="No order reference in payload")
+
+    # ── Idempotency: ignore resent webhooks ──────────────────────────────
+    if paystack_ref:
+        existing = await db.execute(
+            select(Payment).where(Payment.paystack_reference == paystack_ref)
+        )
+        if existing.scalar_one_or_none():
+            return {"status": "duplicate", "event": event_type, "reference": paystack_ref}
 
     result = await db.execute(select(Order).where(Order.reference == order_ref))
     order = result.scalar_one_or_none()
@@ -84,7 +101,7 @@ async def paystack_webhook(
     payment = Payment(
         id=uuid.uuid4(),
         order_id=order.id,
-        paystack_reference=data.get("reference", f"ps_{uuid.uuid4().hex[:12]}"),
+        paystack_reference=paystack_ref or f"ps_{uuid.uuid4().hex[:12]}",
         amount_kobo=data.get("amount", order.total_kobo),
         status=pay_status,
         channel=data.get("channel", "card"),
