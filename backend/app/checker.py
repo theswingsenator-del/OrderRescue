@@ -6,12 +6,14 @@ Runs every 30 minutes (or on demand). Detects:
   3. Customer inquiries: unprocessed emails asking about an order.
 
 Each problem becomes an Incident if one doesn't already exist for that order and type.
+
+"now" is injectable on every function so the 48-hour rule is deterministic in tests.
 """
 
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, exists, func, select
+from sqlalchemy import and_, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -29,6 +31,10 @@ from app.models import (
 STUCK_THRESHOLD = timedelta(hours=48)
 
 
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 async def _has_open_incident(db: AsyncSession, order_id, incident_type: IncidentType) -> bool:
     """True if an open or investigating incident of this type already exists for the order."""
     result = await db.execute(
@@ -36,16 +42,18 @@ async def _has_open_incident(db: AsyncSession, order_id, incident_type: Incident
             and_(
                 Incident.order_id == order_id,
                 Incident.incident_type == incident_type,
-                Incident.status.in_([IncidentStatus.open, IncidentStatus.investigating, IncidentStatus.awaiting_approval]),
+                Incident.status.in_([IncidentStatus.open, IncidentStatus.investigating,
+                                     IncidentStatus.awaiting_approval]),
             )
         ))
     )
     return result.scalar()
 
 
-async def check_stuck_orders(db: AsyncSession) -> list[str]:
+async def check_stuck_orders(db: AsyncSession, *, now: datetime | None = None) -> list[str]:
     """Find orders that were paid more than 48 hours ago but never shipped."""
-    cutoff = datetime.now(timezone.utc) - STUCK_THRESHOLD
+    now = now or _utcnow()
+    cutoff = now - STUCK_THRESHOLD
     result = await db.execute(
         select(Order).where(
             Order.status == OrderStatus.paid,
@@ -128,9 +136,9 @@ async def check_customer_inquiries(db: AsyncSession) -> list[str]:
     return created
 
 
-async def run_all_checks(db: AsyncSession) -> dict:
+async def run_all_checks(db: AsyncSession, *, now: datetime | None = None) -> dict:
     """Run every checker and return a summary of what was found."""
-    stuck = await check_stuck_orders(db)
+    stuck = await check_stuck_orders(db, now=now)
     delivery = await check_delivery_problems(db)
     inquiries = await check_customer_inquiries(db)
     return {
