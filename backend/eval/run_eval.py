@@ -21,6 +21,16 @@ from pathlib import Path
 # Add parent to path so app imports work
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import ssl as _ssl
+_real_ctx = _ssl.create_default_context
+def _patched_ctx(*a, **kw):
+    ctx = _real_ctx(*a, **kw)
+    if os.environ.get("EVAL_SSL_SKIP", "").lower() == "true":
+        ctx.check_hostname = False
+        ctx.verify_mode = _ssl.CERT_NONE
+    return ctx
+_ssl.create_default_context = _patched_ctx
+
 from app.agent import SYSTEM_PROMPT, _build_user_message, _parse_action
 from app.guard import run_guard, ALLOWED_ACTIONS
 from app.llm import llm_json_call

@@ -101,7 +101,7 @@ The dashboard's **trace viewer** shows all of this side by side: tool timeline o
 
 ## Evaluation
 
-25 labelled scenarios, each run 3 times against a real LLM.
+25 labelled scenarios, each run 3 times against **Gemini 2.5 Flash** (`gemini-2.5-flash`, Google's free tier).
 
 <!-- EVAL_RESULTS_TABLE -->
 
@@ -124,7 +124,7 @@ Run the eval: `make eval`
 | LLM | Provider-agnostic: OpenAI + Gemini, auto-fallback |
 | Embedding | OpenAI text-embedding-3-small (fixed — chat models switch, embeddings stay fixed) |
 | Tests | pytest (47 backend), Playwright (3 e2e) |
-| Infra | Docker Compose (local), Railway + Vercel (deploy) |
+| Infra | Docker Compose (local), Render + Neon + Vercel (deploy) |
 
 ## Quick start
 
@@ -179,6 +179,7 @@ frontend/
 - **Paystack verify call**: a real deployment should confirm each payment with Paystack's `/transaction/verify` endpoint, not trust the webhook alone. The webhook is the trigger; the verify call is the confirmation.
 - **Demo locking**: the simulate button, approval actions, and agent triggers all require the `X-Admin-Key` header.
 - **Secrets**: LLM keys are environment variables on the server, never in the frontend or the repo. The `.env.example` has empty placeholders only.
+- **Hosting**: backend on Render (free tier), Postgres on Neon (free tier, pgvector supported), frontend on Vercel. Render's free tier sleeps when idle — the first load after a quiet period takes about a minute to wake up.
 - **Embedding model**: the chat model switches between providers, but embeddings always use OpenAI's `text-embedding-3-small`. Each policy chunk stores which model embedded it. Changing the embedding model means re-embedding all chunks.
 
 ## Known limits and what I'd do next

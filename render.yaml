@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: orderrescue-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    envVars:
+      - key: DATABASE_URL
+        sync: false  # Set to Neon connection string (postgresql+asyncpg://...)
+      - key: DATABASE_URL_SYNC
+        sync: false  # Set to Neon connection string (postgresql://...)
+      - key: PAYSTACK_SECRET
+        value: sk_test_orderrescue_demo_secret_key
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+    plan: free
+# Postgres: use Neon (neon.tech) free tier with pgvector enabled.
+# Create a Neon project, enable pgvector extension, copy the connection string.

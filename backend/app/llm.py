@@ -12,15 +12,9 @@ import json
 import logging
 from dataclasses import dataclass, field
 
-import os
-
 import httpx
 
 from app.config import settings
-
-_SSL_VERIFY: bool | str = os.environ.get("SSL_CERT_FILE", True)
-if os.environ.get("LLM_SSL_VERIFY", "").lower() == "false":
-    _SSL_VERIFY = False
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +24,7 @@ PRICING = {
     "gpt-4o-mini": {"input": 0.15, "output": 0.60},
     "gpt-4o": {"input": 2.50, "output": 10.00},
     "gemini-2.5-flash": {"input": 0.15, "output": 0.60},
+    "gemini-2.5-flash-lite": {"input": 0.075, "output": 0.30},
     "gemini-1.5-pro": {"input": 1.25, "output": 5.00},
 }
 
@@ -61,7 +56,7 @@ async def _call_openai(messages: list[dict], model: str, max_tokens: int) -> LLM
     }
     payload = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.2}
 
-    async with httpx.AsyncClient(timeout=60, verify=_SSL_VERIFY) as client:
+    async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(url, headers=headers, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -107,7 +102,7 @@ async def _call_gemini(messages: list[dict], model: str, max_tokens: int) -> LLM
     if system_text:
         payload["systemInstruction"] = {"parts": [{"text": system_text.strip()}]}
 
-    async with httpx.AsyncClient(timeout=60, verify=_SSL_VERIFY) as client:
+    async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(url, params=params, json=payload)
         resp.raise_for_status()
         data = resp.json()
@@ -138,7 +133,7 @@ async def get_embedding(text: str, model: str = "text-embedding-3-small") -> lis
         "Authorization": f"Bearer {settings.openai_api_key}",
         "Content-Type": "application/json",
     }
-    async with httpx.AsyncClient(timeout=30, verify=_SSL_VERIFY) as client:
+    async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(url, headers=headers, json={"model": model, "input": text})
         resp.raise_for_status()
         return resp.json()["data"][0]["embedding"]
