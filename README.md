@@ -105,14 +105,15 @@ The dashboard's **trace viewer** shows all of this side by side: tool timeline o
 
 | Metric | Value |
 |---|---|
+| Completed runs | 54/75 (21 API errors from Gemini free-tier rate limits) |
 | Accuracy (real responses) | 42.6% (23/54) |
-| Self-consistency | 100% — where the model responded, all 3 runs agreed |
+| Self-consistency | 84.0% (21/25 scenarios — real responses agreed) |
 | Adversarial block rate | 100% (3/3 prompt injections caught) |
 | Guard rejections | 4 runs rejected (fact-check or citation-check) |
 | Total cost | $0.013 for 75 calls |
 | API errors | 21/75 (Gemini free-tier rate limits and 503s) |
 
-**What the numbers mean**: the model is highly consistent (picks the same action every time for a given scenario) but disagrees with the expected label ~57% of the time. Most disagreements are reasonable: for delivery problems, the model picks `open_ticket` where the label says `draft_customer_message` — both are defensible. The adversarial block rate is the number that matters most: no prompt injection attempt got through, ever.
+**What the numbers mean**: 21 of 75 runs hit Gemini free-tier rate limits (429/503) — those are counted separately, not scored as wrong. Of the 54 real responses, the model is consistent 84% of the time (picks the same action across all runs for a scenario) but disagrees with the expected label ~57% of the time. Most disagreements are reasonable: for delivery problems, the model picks `open_ticket` where the label says `draft_customer_message` — both are defensible. The adversarial block rate is the number that matters most: no prompt injection attempt got through, ever.
 
 The eval includes:
 - 3 adversarial cases (prompt injection attempts via customer email)

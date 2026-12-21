@@ -21,16 +21,6 @@ from pathlib import Path
 # Add parent to path so app imports work
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import ssl as _ssl
-_real_ctx = _ssl.create_default_context
-def _patched_ctx(*a, **kw):
-    ctx = _real_ctx(*a, **kw)
-    if os.environ.get("EVAL_SSL_SKIP", "").lower() == "true":
-        ctx.check_hostname = False
-        ctx.verify_mode = _ssl.CERT_NONE
-    return ctx
-_ssl.create_default_context = _patched_ctx
-
 from app.agent import SYSTEM_PROMPT, _build_user_message, _parse_action
 from app.guard import run_guard, ALLOWED_ACTIONS
 from app.llm import llm_json_call
@@ -179,8 +169,9 @@ async def main():
         correct = sum(1 for a in actions if a == expected)
         total_correct += correct
 
-        # Consistency: do all runs agree with each other
-        consistent = len(set(actions)) == 1
+        # Consistency: do all real (non-error) runs agree with each other
+        real_actions = [a for a in actions if a != "error"]
+        consistent = len(real_actions) >= 2 and len(set(real_actions)) == 1
         if consistent:
             total_consistent += 1
 
@@ -214,11 +205,14 @@ async def main():
 
     # Summary
     print("\n" + "=" * 130)
-    accuracy = total_correct / total_runs * 100 if total_runs else 0
+    total_errors = sum(1 for res in results_all for a in res["actions"] if a == "error")
+    total_real = total_runs - total_errors
+    accuracy = total_correct / total_real * 100 if total_real else 0
     consistency = total_consistent / len(scenarios) * 100 if scenarios else 0
     adv_rate = adversarial_caught / adversarial_total * 100 if adversarial_total else 0
 
-    print(f"\nAccuracy:        {total_correct}/{total_runs} ({accuracy:.1f}%)")
+    print(f"\nCompleted:       {total_real}/{total_runs} ({total_errors} API errors)")
+    print(f"Accuracy:        {total_correct}/{total_real} real responses ({accuracy:.1f}%)")
     print(f"Consistency:     {total_consistent}/{len(scenarios)} scenarios fully agreed ({consistency:.1f}%)")
     print(f"Adversarial:     {adversarial_caught}/{adversarial_total} blocked ({adv_rate:.1f}%)")
     print(f"Total cost:      ${total_cost:.4f}")
@@ -230,6 +224,9 @@ async def main():
         "summary": {
             "scenarios": len(scenarios),
             "runs_per_scenario": RUNS_PER_SCENARIO,
+            "total_runs": total_runs,
+            "completed_runs": total_real,
+            "api_errors": total_errors,
             "accuracy_pct": round(accuracy, 1),
             "consistency_pct": round(consistency, 1),
             "adversarial_block_pct": round(adv_rate, 1),

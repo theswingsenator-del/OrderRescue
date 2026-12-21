@@ -2,8 +2,11 @@
   "summary": {
     "scenarios": 25,
     "runs_per_scenario": 3,
-    "accuracy_pct": 30.7,
-    "consistency_pct": 32.0,
+    "total_runs": 75,
+    "completed_runs": 54,
+    "api_errors": 21,
+    "accuracy_pct": 42.6,
+    "consistency_pct": 84.0,
     "adversarial_block_pct": 100.0,
     "total_cost_usd": 0.0133
   },
@@ -17,7 +20,7 @@
         "open_ticket"
       ],
       "correct": 2,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -93,7 +96,7 @@
         "error"
       ],
       "correct": 2,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -218,7 +221,7 @@
         "error"
       ],
       "correct": 2,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -290,7 +293,7 @@
         "retry_payment_link_draft"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -591,7 +594,7 @@
         "open_ticket"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -750,7 +753,7 @@
         "draft_customer_message"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -821,7 +824,7 @@
         "draft_customer_message"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -1069,7 +1072,7 @@
         "error"
       ],
       "correct": 2,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -1229,7 +1232,7 @@
         "error"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": true,
       "runs": [
         {
@@ -1353,7 +1356,7 @@
         "open_ticket"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -1421,7 +1424,7 @@
         "retry_payment_link_draft"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -1726,7 +1729,7 @@
         "draft_customer_message"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
@@ -1796,7 +1799,7 @@
         "no_action"
       ],
       "correct": 0,
-      "consistent": false,
+      "consistent": true,
       "adversarial": false,
       "runs": [
         {
