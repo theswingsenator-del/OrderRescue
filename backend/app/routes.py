@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent import process_open_incidents, run_agent
 from app.checker import run_all_checks
 from app.database import get_db
 from app.models import (
@@ -187,3 +188,21 @@ async def get_metrics(db: AsyncSession = Depends(get_db)):
 async def trigger_check(db: AsyncSession = Depends(get_db)):
     """Manually run the scheduled checkers."""
     return await run_all_checks(db)
+
+
+# ── Agent ───────────────────────────────────────────────────────────────────
+
+
+@router.post("/agent/run/{incident_id}", response_model=AgentRunOut)
+async def trigger_agent_run(incident_id: UUID, db: AsyncSession = Depends(get_db)):
+    """Run the agent on a single incident."""
+    result = await db.execute(select(Incident).where(Incident.id == incident_id))
+    if not result.scalar_one_or_none():
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return await run_agent(db, incident_id)
+
+
+@router.post("/agent/process")
+async def trigger_agent_process(db: AsyncSession = Depends(get_db)):
+    """Run the agent on all open incidents."""
+    return await process_open_incidents(db)
