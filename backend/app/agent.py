@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.guard import run_guard
 from app.llm import llm_json_call
 from app.models import (
@@ -28,6 +29,11 @@ from app.models import (
 )
 from app.rag import retrieve_policy_chunks
 from app.tools import call_tool
+
+
+class CostLimitExceeded(Exception):
+    """Raised when a run's accumulated cost exceeds the per-run limit."""
+    pass
 
 logger = logging.getLogger(__name__)
 
@@ -176,8 +182,13 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
     # DECIDE
     agent_output, llm_meta = await _decide(incident, tool_calls, chunks)
 
+    # Cost cap: halt if exceeded
+    cost_limit = settings.llm_cost_limit_usd
+    if cost_limit > 0 and llm_meta["cost_usd"] > cost_limit:
+        raise CostLimitExceeded(f"Run cost ${llm_meta['cost_usd']:.4f} exceeds limit ${cost_limit:.4f}")
+
     # GUARD
-    guard_result = run_guard(agent_output, tool_calls, chunks)
+    guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
     is_retry = False
     if not guard_result.passed:
@@ -192,7 +203,11 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
         llm_meta["cost_usd"] += retry_meta["cost_usd"]
         llm_meta["model"] = retry_meta["model"]
 
-        guard_result = run_guard(agent_output, tool_calls, chunks)
+        # Cost cap again after retry
+        if cost_limit > 0 and llm_meta["cost_usd"] > cost_limit:
+            raise CostLimitExceeded(f"Run cost ${llm_meta['cost_usd']:.4f} exceeds limit ${cost_limit:.4f} after retry")
+
+        guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
     action = _parse_action(agent_output)
     elapsed_ms = int((time.monotonic() - start) * 1000)

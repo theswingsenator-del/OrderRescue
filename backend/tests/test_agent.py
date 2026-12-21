@@ -39,9 +39,14 @@ MOCK_LLM_RESPONSE = json.dumps({
 })
 
 
+MOCK_CHUNKS = [
+    {"chunk_id": "policy-1", "source_file": "policies/delays.md", "heading": "Stuck Orders", "content": "If order not shipped within 48h of payment, contact customer."},
+]
+
+
 @pytest.fixture
 def mock_llm():
-    """Mock both the LLM call and embedding (no API keys needed)."""
+    """Mock LLM call, embedding, and policy retrieval (no API keys needed)."""
     from app.llm import LLMResponse
 
     response = LLMResponse(
@@ -53,10 +58,10 @@ def mock_llm():
         provider="openai",
     )
     with patch("app.agent.llm_json_call", new_callable=AsyncMock) as mock_call, \
-         patch("app.rag.get_embedding", new_callable=AsyncMock) as mock_embed:
+         patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock) as mock_rag:
         mock_call.return_value = (json.loads(MOCK_LLM_RESPONSE), response)
-        mock_embed.side_effect = Exception("No API key in tests")
-        yield mock_call, mock_embed
+        mock_rag.return_value = MOCK_CHUNKS
+        yield mock_call, mock_rag
 
 
 class TestAgentRun:
@@ -155,9 +160,52 @@ class TestAgentRun:
         await db.commit()
 
         with patch("app.agent.llm_json_call", new_callable=AsyncMock, side_effect=side_effect), \
-             patch("app.rag.get_embedding", new_callable=AsyncMock, side_effect=Exception("No key")):
+             patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock, return_value=MOCK_CHUNKS):
             run = await run_agent(db, incident.id)
 
         assert run.is_retry is True
         assert call_count == 2
         assert run.guard_passed is True  # second attempt passes
+
+    @pytest.mark.asyncio
+    async def test_cost_cap_halts_run(self, db: AsyncSession, sample_order: Order):
+        """When per-run cost limit is exceeded, the run raises CostLimitExceeded."""
+        from app.agent import CostLimitExceeded
+        from app.llm import LLMResponse
+
+        expensive_response = json.loads(MOCK_LLM_RESPONSE)
+        resp = LLMResponse(
+            text=MOCK_LLM_RESPONSE,
+            input_tokens=500,
+            output_tokens=200,
+            cost_usd=999.99,  # way over any limit
+            model="gpt-4o-mini",
+            provider="openai",
+        )
+
+        incident = Incident(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            incident_type=IncidentType.stuck_order,
+            status=IncidentStatus.open,
+        )
+        db.add(incident)
+
+        payment = Payment(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            paystack_reference="PAY-TEST-003",
+            amount_kobo=850000,
+            status=PaymentStatus.success,
+            paid_at=NOW - timedelta(hours=60),
+            created_at=NOW - timedelta(hours=60),
+        )
+        db.add(payment)
+        await db.commit()
+
+        with patch("app.agent.llm_json_call", new_callable=AsyncMock, return_value=(expensive_response, resp)), \
+             patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock, return_value=MOCK_CHUNKS), \
+             patch("app.agent.settings") as mock_settings:
+            mock_settings.llm_cost_limit_usd = 0.50
+            with pytest.raises(CostLimitExceeded):
+                await run_agent(db, incident.id)
