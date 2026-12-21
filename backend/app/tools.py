@@ -71,6 +71,13 @@ async def get_courier_events(db: AsyncSession, order_id: UUID) -> list[dict]:
     ]
 
 
+def _fence_untrusted(text: str) -> str:
+    """Wrap text in UNTRUSTED_DATA tags, escaping any existing closing tags to prevent breakout."""
+    escaped = text.replace("</UNTRUSTED_DATA>", "&lt;/UNTRUSTED_DATA&gt;")
+    escaped = escaped.replace("<UNTRUSTED_DATA", "&lt;UNTRUSTED_DATA")
+    return f'<UNTRUSTED_DATA source="customer_email">{escaped}</UNTRUSTED_DATA>'
+
+
 async def get_customer_messages(db: AsyncSession, order_id: UUID) -> list[dict]:
     """All customer emails linked to an order, oldest first.
 
@@ -88,7 +95,7 @@ async def get_customer_messages(db: AsyncSession, order_id: UUID) -> list[dict]:
             "sender_email": m.sender_email,
             "sender_name": m.sender_name,
             "subject": m.subject,
-            "body": f"<UNTRUSTED_DATA source=\"customer_email\">{m.body}</UNTRUSTED_DATA>",
+            "body": _fence_untrusted(m.body),
             "received_at": m.received_at.isoformat() if m.received_at else None,
         }
         for m in result.scalars().all()
