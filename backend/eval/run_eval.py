@@ -83,6 +83,10 @@ class FakeIncident:
         self.incident_type = IncidentType(incident_type)
 
 
+CALL_DELAY = float(os.environ.get("EVAL_DELAY", "5"))
+MAX_RETRIES = int(os.environ.get("EVAL_RETRIES", "3"))
+
+
 async def run_one(scenario: dict) -> dict:
     """Run the agent on one scenario once. Returns action, guard result, cost."""
     incident = FakeIncident(scenario["incident_type"])
@@ -94,13 +98,27 @@ async def run_one(scenario: dict) -> dict:
     messages.append({"role": "user", "content": user_msg})
 
     start = time.monotonic()
-    try:
-        parsed, resp = await llm_json_call(messages)
-    except Exception as e:
+    parsed = None
+    resp = None
+    last_err = None
+    for attempt in range(MAX_RETRIES):
+        try:
+            parsed, resp = await llm_json_call(messages)
+            break
+        except Exception as e:
+            last_err = e
+            if "429" in str(e) or "503" in str(e):
+                wait = CALL_DELAY * (attempt + 2)
+                print(f"  retry {attempt+1}/{MAX_RETRIES} after {wait:.0f}s ({e.__class__.__name__})")
+                await asyncio.sleep(wait)
+            else:
+                break
+
+    if parsed is None:
         return {
             "action": "error",
             "guard_passed": False,
-            "guard_reason": str(e),
+            "guard_reason": str(last_err),
             "cost_usd": 0.0,
             "latency_ms": int((time.monotonic() - start) * 1000),
             "raw": {},
@@ -136,7 +154,9 @@ async def main():
 
     for s in scenarios:
         runs = []
-        for _ in range(RUNS_PER_SCENARIO):
+        for run_idx in range(RUNS_PER_SCENARIO):
+            if total_runs > 0:
+                await asyncio.sleep(CALL_DELAY)
             r = await run_one(s)
             runs.append(r)
             total_cost += r["cost_usd"]

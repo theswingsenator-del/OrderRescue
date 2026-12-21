@@ -143,11 +143,21 @@ def check_facts(agent_output: dict, tool_calls: list[dict]) -> GuardResult:
     gathered_numbers = set(_extract_numbers(gathered_text))
     for num in draft_numbers:
         clean = num.replace(",", "")
-        if clean not in gathered_numbers and num not in gathered_numbers:
-            # Allow common numbers (1, 2, etc.) and years
-            if len(clean) <= 2 or (clean.isdigit() and 2020 <= int(clean) <= 2030):
+        if clean in gathered_numbers or num in gathered_numbers:
+            continue
+        # Allow common numbers (1, 2, etc.) and years
+        if len(clean) <= 2 or (clean.isdigit() and 2020 <= int(clean) <= 2030):
+            continue
+        # Kobo ↔ Naira: gathered data stores kobo (×100), LLM writes naira
+        try:
+            as_float = float(clean)
+            as_kobo = str(int(as_float * 100))
+            as_naira = str(int(as_float / 100)) if as_float >= 100 else None
+            if as_kobo in gathered_numbers or (as_naira and as_naira in gathered_numbers):
                 continue
-            problems.append(f"Number '{num}' not found in gathered data")
+        except ValueError:
+            pass
+        problems.append(f"Number '{num}' not found in gathered data")
 
     # Check order references
     refs_in_draft = re.findall(r"ORD-\d{4}", draft, re.IGNORECASE)
