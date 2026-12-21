@@ -224,14 +224,20 @@ class ApprovalQueueItem(Base):
 
 
 class PolicyChunk(Base):
-    """RAG: store policy documents chunked and embedded into pgvector."""
+    """RAG: store policy documents chunked and embedded into pgvector.
+
+    The embedding model is fixed to text-embedding-3-small (1536 dims) even when the chat model
+    switches between providers. Storing the model name on each chunk means a future migration to a
+    different embedding model can re-embed only the chunks that need it.
+    """
     __tablename__ = "policy_chunks"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     source_file = Column(String(200), nullable=False)      # e.g. "policies/refunds.md"
     heading = Column(String(300), default="")               # the section heading
     content = Column(Text, nullable=False)                  # the chunk text
-    embedding = Column(Vector(1536), nullable=True)         # OpenAI ada-002 dimensions
+    embedding_model = Column(String(100), default="text-embedding-3-small")  # which model made this vector
+    embedding = Column(Vector(1536), nullable=True)         # text-embedding-3-small = 1536 dims
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (

@@ -140,6 +140,7 @@ def upgrade() -> None:
         sa.Column("source_file", sa.String(200), nullable=False),
         sa.Column("heading", sa.String(300), server_default=""),
         sa.Column("content", sa.Text, nullable=False),
+        sa.Column("embedding_model", sa.String(100), server_default="text-embedding-3-small"),
         sa.Column("embedding", sa.Column(type_=sa.Text), nullable=True),  # replaced below
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now()),
     )
