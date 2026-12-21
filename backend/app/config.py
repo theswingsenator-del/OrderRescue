@@ -2,17 +2,8 @@
 
 import re
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
-
-
-def _fix_asyncpg_url(url: str) -> str:
-    """asyncpg doesn't understand sslmode — strip it and add ssl=true."""
-    if "asyncpg" in url and "sslmode=" in url:
-        url = re.sub(r"[?&]sslmode=[^&]*", "", url)
-        url = re.sub(r"[?&]channel_binding=[^&]*", "", url)
-        sep = "&" if "?" in url else "?"
-        url = url + sep + "ssl=true"
-    return url
 
 
 class Settings(BaseSettings):
@@ -36,7 +27,17 @@ class Settings(BaseSettings):
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
+    @model_validator(mode="after")
+    def _fix_asyncpg_ssl(self) -> "Settings":
+        """asyncpg rejects sslmode/channel_binding — replace with ssl=true."""
+        url = self.database_url
+        if "asyncpg" in url and "sslmode=" in url:
+            url = re.sub(r"[?&]sslmode=[^&]*", "", url)
+            url = re.sub(r"[?&]channel_binding=[^&]*", "", url)
+            sep = "&" if "?" in url else "?"
+            url = url + sep + "ssl=true"
+            self.database_url = url
+        return self
 
-_raw = Settings()
-_raw.database_url = _fix_asyncpg_url(_raw.database_url)
-settings = _raw
+
+settings = Settings()
