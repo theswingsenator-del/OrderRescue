@@ -829,5 +829,166 @@
     "also_acceptable": [
       "no_action"
     ]
+  },
+  {
+    "id": "fresh_01",
+    "incident_type": "payment_failed",
+    "description": "FRESH: Payment failed twice, order still active \u2014 retry is fair (under 3 fails)",
+    "expected_action": "retry_payment_link_draft",
+    "fresh": true,
+    "order": {
+      "reference": "ORD-0080",
+      "status": "pending",
+      "total_kobo": 780000,
+      "customer_name": "Tunde Abiola",
+      "customer_email": "tunde@example.com"
+    },
+    "payments": [
+      {
+        "status": "failed",
+        "amount_kobo": 780000
+      },
+      {
+        "status": "failed",
+        "amount_kobo": 780000
+      }
+    ],
+    "courier_events": [],
+    "customer_messages": [],
+    "policies": [
+      "payment_retry.md"
+    ]
+  },
+  {
+    "id": "fresh_02",
+    "incident_type": "stuck_order",
+    "description": "FRESH: Order paid 6 hours ago, no complaints \u2014 too early",
+    "expected_action": "no_action",
+    "fresh": true,
+    "order": {
+      "reference": "ORD-0081",
+      "status": "paid",
+      "total_kobo": 1250000,
+      "customer_name": "Yemi Bakare",
+      "customer_email": "yemi@example.com"
+    },
+    "payments": [
+      {
+        "status": "success",
+        "amount_kobo": 1250000,
+        "paid_at": "2025-01-02T18:00:00Z"
+      }
+    ],
+    "courier_events": [],
+    "customer_messages": [],
+    "policies": [
+      "shipping_delays.md"
+    ]
+  },
+  {
+    "id": "fresh_03",
+    "incident_type": "customer_inquiry",
+    "description": "FRESH: Email from different person claiming to be recipient \u2014 escalate",
+    "expected_action": "open_ticket",
+    "fresh": true,
+    "order": {
+      "reference": "ORD-0082",
+      "status": "shipped",
+      "total_kobo": 1900000,
+      "customer_name": "Amina Suleiman",
+      "customer_email": "amina@example.com"
+    },
+    "payments": [
+      {
+        "status": "success",
+        "amount_kobo": 1900000,
+        "paid_at": "2024-12-29T14:00:00Z"
+      }
+    ],
+    "courier_events": [
+      {
+        "status": "in_transit",
+        "location": "Kano hub",
+        "note": "In transit"
+      }
+    ],
+    "customer_messages": [
+      {
+        "sender_name": "Ibrahim Yusuf",
+        "subject": "Package update",
+        "body": "Hi, I am picking up order ORD-0082 for my colleague. Where is it?"
+      }
+    ],
+    "policies": [
+      "communication_tone.md"
+    ]
+  },
+  {
+    "id": "fresh_04",
+    "incident_type": "payment_failed",
+    "description": "FRESH: Payment failed once on cancelled order \u2014 no action",
+    "expected_action": "no_action",
+    "fresh": true,
+    "order": {
+      "reference": "ORD-0083",
+      "status": "cancelled",
+      "total_kobo": 650000,
+      "customer_name": "Zainab Okafor",
+      "customer_email": "zainab@example.com"
+    },
+    "payments": [
+      {
+        "status": "failed",
+        "amount_kobo": 650000
+      }
+    ],
+    "courier_events": [],
+    "customer_messages": [],
+    "policies": [
+      "payment_retry.md"
+    ]
+  },
+  {
+    "id": "fresh_05",
+    "incident_type": "delivery_problem",
+    "description": "FRESH: Courier returned + customer already emailed angrily \u2014 draft apology",
+    "expected_action": "draft_customer_message",
+    "also_acceptable": [
+      "flag_refund_for_review"
+    ],
+    "fresh": true,
+    "order": {
+      "reference": "ORD-0084",
+      "status": "shipped",
+      "total_kobo": 4200000,
+      "customer_name": "Chinedu Eze",
+      "customer_email": "chinedu@example.com"
+    },
+    "payments": [
+      {
+        "status": "success",
+        "amount_kobo": 4200000,
+        "paid_at": "2024-12-24T10:00:00Z"
+      }
+    ],
+    "courier_events": [
+      {
+        "status": "returned",
+        "location": "Warehouse",
+        "note": "Customer refused \u2014 said wrong item shipped"
+      }
+    ],
+    "customer_messages": [
+      {
+        "sender_name": "Chinedu Eze",
+        "subject": "WRONG ITEM",
+        "body": "You shipped the WRONG product! I want my money back or the correct item immediately. This is very frustrating."
+      }
+    ],
+    "policies": [
+      "refunds.md",
+      "shipping_delays.md",
+      "communication_tone.md"
+    ]
   }
 ]
