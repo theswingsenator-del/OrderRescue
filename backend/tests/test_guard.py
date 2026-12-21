@@ -1,8 +1,15 @@
-"""Tests for the guard module: fact-checking and citation verification."""
+"""Tests for the guard module: fact-checking, citation, action rules, no-policy."""
 
 import pytest
 
-from app.guard import check_citations, check_facts, run_guard
+from app.guard import (
+    check_action_rules,
+    check_citations,
+    check_facts,
+    check_no_policy,
+    run_guard,
+)
+from app.models import ActionType, IncidentType
 
 
 class TestCheckFacts:
@@ -107,3 +114,55 @@ class TestRunGuard:
         result = run_guard(agent_output, tool_calls, chunks)
         assert not result.passed
         assert "999999" in result.reason  # fact check fails first
+
+
+class TestCheckNoPolicy:
+    def test_no_chunks_allows_open_ticket(self):
+        result = check_no_policy({"action": "open_ticket"}, [])
+        assert result.passed
+
+    def test_no_chunks_allows_no_action(self):
+        result = check_no_policy({"action": "no_action"}, [])
+        assert result.passed
+
+    def test_no_chunks_blocks_draft_message(self):
+        result = check_no_policy({"action": "draft_customer_message"}, [])
+        assert not result.passed
+        assert "No policy chunks" in result.reason
+
+    def test_no_chunks_blocks_refund(self):
+        result = check_no_policy({"action": "flag_refund_for_review"}, [])
+        assert not result.passed
+
+    def test_with_chunks_allows_anything(self):
+        chunks = [{"chunk_id": "c1", "heading": "h", "source_file": "f", "content": "c"}]
+        result = check_no_policy({"action": "flag_refund_for_review"}, chunks)
+        assert result.passed
+
+
+class TestCheckActionRules:
+    def test_customer_inquiry_allows_draft(self):
+        result = check_action_rules({"action": "draft_customer_message"}, IncidentType.customer_inquiry)
+        assert result.passed
+
+    def test_customer_inquiry_blocks_refund(self):
+        result = check_action_rules({"action": "flag_refund_for_review"}, IncidentType.customer_inquiry)
+        assert not result.passed
+        assert "not allowed" in result.reason
+
+    def test_duplicate_charge_allows_refund(self):
+        result = check_action_rules({"action": "flag_refund_for_review"}, IncidentType.duplicate_charge)
+        assert result.passed
+
+    def test_stuck_order_blocks_refund(self):
+        result = check_action_rules({"action": "flag_refund_for_review"}, IncidentType.stuck_order)
+        assert not result.passed
+
+    def test_payment_failed_allows_retry_link(self):
+        result = check_action_rules({"action": "retry_payment_link_draft"}, IncidentType.payment_failed)
+        assert result.passed
+
+    def test_unknown_action_fails(self):
+        result = check_action_rules({"action": "hack_the_planet"}, IncidentType.stuck_order)
+        assert not result.passed
+        assert "Unknown action" in result.reason
