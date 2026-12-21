@@ -1,6 +1,18 @@
 """Application configuration loaded from environment variables."""
 
+import re
+
 from pydantic_settings import BaseSettings
+
+
+def _fix_asyncpg_url(url: str) -> str:
+    """asyncpg doesn't understand sslmode — strip it and add ssl=true."""
+    if "asyncpg" in url and "sslmode=" in url:
+        url = re.sub(r"[?&]sslmode=[^&]*", "", url)
+        url = re.sub(r"[?&]channel_binding=[^&]*", "", url)
+        sep = "&" if "?" in url else "?"
+        url = url + sep + "ssl=true"
+    return url
 
 
 class Settings(BaseSettings):
@@ -25,4 +37,6 @@ class Settings(BaseSettings):
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
 
-settings = Settings()
+_raw = Settings()
+_raw.database_url = _fix_asyncpg_url(_raw.database_url)
+settings = _raw
