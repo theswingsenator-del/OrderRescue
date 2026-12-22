@@ -9,9 +9,14 @@ from app.config import settings
 from app.models import Base
 
 config = context.config
+import re as _re
+
 sync_url = settings.database_url_sync
 if sync_url.startswith("postgresql://"):
     sync_url = sync_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+# psycopg2 doesn't understand channel_binding — strip it
+sync_url = _re.sub(r"[?&]channel_binding=[^&]*", "", sync_url)
+sync_url = sync_url.rstrip("?&")
 config.set_main_option("sqlalchemy.url", sync_url)
 
 if config.config_file_name is not None:

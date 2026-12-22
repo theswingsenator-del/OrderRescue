@@ -11,4 +11,4 @@ RUN pip install --no-cache-dir .
 ENV PYTHONPATH=/app
 
 # Run migrations, seed, then start the server
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "echo '--- alembic ---' && alembic upgrade head 2>&1 && echo '--- seed ---' && python -m app.seed 2>&1 && echo '--- uvicorn ---' && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
