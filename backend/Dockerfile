@@ -11,4 +11,5 @@ RUN pip install --no-cache-dir .
 ENV PYTHONPATH=/app
 
 # Render sets $PORT; default 8000 for local
-CMD ["sh", "-c", "echo '--- alembic ---' && alembic upgrade head && echo '--- seed ---' && python -m app.seed && echo '--- uvicorn ---' && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Skip migrations/seed for now — just boot the server to verify it starts
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
