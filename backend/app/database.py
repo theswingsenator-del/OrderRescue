@@ -15,7 +15,12 @@ _async_session = None
 def _get_engine():
     global _engine
     if _engine is None:
-        _engine = create_async_engine(settings.database_url, echo=False, pool_size=5, max_overflow=10)
+        kwargs = dict(echo=False, pool_size=5, max_overflow=10)
+        if settings.async_needs_ssl:
+            import ssl as _ssl
+            ctx = _ssl.create_default_context()
+            kwargs["connect_args"] = {"ssl": ctx}
+        _engine = create_async_engine(settings.database_url, **kwargs)
     return _engine
 
 

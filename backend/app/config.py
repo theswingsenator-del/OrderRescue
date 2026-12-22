@@ -29,15 +29,18 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _fix_asyncpg_ssl(self) -> "Settings":
-        """asyncpg rejects sslmode/channel_binding — replace with ssl=true."""
+        """asyncpg cannot parse sslmode/channel_binding — strip them."""
         url = self.database_url
-        if "asyncpg" in url and "sslmode=" in url:
+        if "asyncpg" in url and ("sslmode=" in url or "channel_binding=" in url):
             url = re.sub(r"[?&]sslmode=[^&]*", "", url)
             url = re.sub(r"[?&]channel_binding=[^&]*", "", url)
-            sep = "&" if "?" in url else "?"
-            url = url + sep + "ssl=true"
+            url = url.rstrip("?&")
             self.database_url = url
         return self
+
+    @property
+    def async_needs_ssl(self) -> bool:
+        return "neon.tech" in self.database_url or "neon" in self.database_url
 
 
 settings = Settings()
