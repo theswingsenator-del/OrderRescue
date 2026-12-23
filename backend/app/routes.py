@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import process_open_incidents, run_agent
 from app.checker import run_all_checks
 from app.config import settings
+from app.database import reset_pool
 from app.seed import seed_all
 from app.database import get_db
 from app.models import (
@@ -225,6 +226,7 @@ async def trigger_seed():
     import traceback
     try:
         await seed_all()
+        await reset_pool()
         return {"status": "seeded"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}\n{traceback.format_exc()[-500:]}")
