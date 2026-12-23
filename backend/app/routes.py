@@ -36,12 +36,8 @@ router = APIRouter(tags=["api"])
 
 @router.get("/orders", response_model=list[OrderOut])
 async def list_orders(limit: int = 50, offset: int = 0, db: AsyncSession = Depends(get_db)):
-    import traceback
-    try:
-        result = await db.execute(select(Order).order_by(Order.created_at.desc()).limit(limit).offset(offset))
-        return result.scalars().all()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}\n{traceback.format_exc()[-500:]}")
+    result = await db.execute(select(Order).order_by(Order.created_at.desc()).limit(limit).offset(offset))
+    return result.scalars().all()
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)

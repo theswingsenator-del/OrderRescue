@@ -477,12 +477,12 @@ async def seed_all():
     engine = _get_engine()
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        await conn.run_sync(Base.metadata.drop_all)
+        # create_all is idempotent (IF NOT EXISTS) — safe on existing schema.
         await conn.run_sync(Base.metadata.create_all)
-
-    # asyncpg caches enum type OIDs per connection; after drop+create the OIDs
-    # change, so reset the pool to force fresh connections.
-    await reset_pool()
+        # TRUNCATE instead of drop+create: avoids invalidating asyncpg's
+        # prepared statement cache across the connection pool.
+        tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
+        await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
 
     session_factory = get_session_factory()
     async with session_factory() as db:
