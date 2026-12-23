@@ -107,8 +107,9 @@ export const api = {
       headers: { "X-Admin-Key": adminKey },
     }),
   simulate: (type: string, adminKey: string) =>
-    apiFetch<{ incident_id: string }>(`/simulate?type=${type}`, {
+    apiFetch<{ incident_id: string }>("/simulate", {
       method: "POST",
-      headers: { "X-Admin-Key": adminKey },
+      headers: { "X-Admin-Key": adminKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ problem_type: type }),
     }),
 };
