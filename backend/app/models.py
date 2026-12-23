@@ -107,7 +107,7 @@ class Order(Base):
     customer_phone = Column(String(30), default="")
     items = Column(JSONB, nullable=False, default=list)      # [{name, qty, price_kobo}]
     total_kobo = Column(Integer, nullable=False)              # amount in kobo (₦1 = 100 kobo)
-    status = Column(Enum(OrderStatus), nullable=False, default=OrderStatus.pending)
+    status = Column(Enum(OrderStatus, native_enum=False), nullable=False, default=OrderStatus.pending)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -124,7 +124,7 @@ class Payment(Base):
     order_id = Column(UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False, index=True)
     paystack_reference = Column(String(60), unique=True, nullable=False)
     amount_kobo = Column(Integer, nullable=False)
-    status = Column(Enum(PaymentStatus), nullable=False)
+    status = Column(Enum(PaymentStatus, native_enum=False), nullable=False)
     channel = Column(String(30), default="card")          # card, bank, ussd, etc.
     paid_at = Column(DateTime(timezone=True), nullable=True)
     raw_event = Column(JSONB, default=dict)                # the full webhook payload
@@ -139,7 +139,7 @@ class CourierEvent(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     order_id = Column(UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False, index=True)
     tracking_code = Column(String(40), nullable=False, index=True)
-    status = Column(Enum(CourierStatus), nullable=False)
+    status = Column(Enum(CourierStatus, native_enum=False), nullable=False)
     location = Column(String(200), default="")
     note = Column(Text, default="")
     event_time = Column(DateTime(timezone=True), nullable=False)
@@ -169,8 +169,8 @@ class Incident(Base):
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     order_id = Column(UUID(as_uuid=True), ForeignKey("orders.id"), nullable=False, index=True)
-    incident_type = Column(Enum(IncidentType), nullable=False)
-    status = Column(Enum(IncidentStatus), nullable=False, default=IncidentStatus.open)
+    incident_type = Column(Enum(IncidentType, native_enum=False), nullable=False)
+    status = Column(Enum(IncidentStatus, native_enum=False), nullable=False, default=IncidentStatus.open)
     summary = Column(Text, default="")
     resolved_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -192,7 +192,7 @@ class AgentRun(Base):
     retrieved_chunks = Column(JSONB, default=list)          # [{chunk_id, text, source, heading, score}]
     model_input = Column(Text, default="")                 # the prompt sent to the LLM
     model_output = Column(Text, default="")                # raw model response
-    action = Column(Enum(ActionType), nullable=True)
+    action = Column(Enum(ActionType, native_enum=False), nullable=True)
     action_payload = Column(JSONB, default=dict)           # the structured action data
     guard_passed = Column(Boolean, nullable=True)
     guard_reason = Column(Text, default="")                # why the guard rejected (if it did)
@@ -212,10 +212,10 @@ class ApprovalQueueItem(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     incident_id = Column(UUID(as_uuid=True), ForeignKey("incidents.id"), nullable=False, index=True)
     agent_run_id = Column(UUID(as_uuid=True), ForeignKey("agent_runs.id"), nullable=False)
-    action = Column(Enum(ActionType), nullable=False)
+    action = Column(Enum(ActionType, native_enum=False), nullable=False)
     draft = Column(Text, nullable=False)                   # the message or action details
     edited_draft = Column(Text, nullable=True)             # if the human changed it
-    status = Column(Enum(ApprovalStatus), nullable=False, default=ApprovalStatus.pending)
+    status = Column(Enum(ApprovalStatus, native_enum=False), nullable=False, default=ApprovalStatus.pending)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
