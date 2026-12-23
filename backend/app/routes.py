@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import process_open_incidents, run_agent
 from app.checker import run_all_checks
 from app.config import settings
+from app.seed import seed_all
 from app.database import get_db
 from app.models import (
     AgentRun,
@@ -212,3 +213,10 @@ async def trigger_agent_run(incident_id: UUID, db: AsyncSession = Depends(get_db
 async def trigger_agent_process(db: AsyncSession = Depends(get_db)):
     """Run the agent on all open incidents."""
     return await process_open_incidents(db)
+
+
+@router.post("/seed", dependencies=[Depends(_require_admin)])
+async def trigger_seed():
+    """Re-seed the database with demo data. Drops all tables first."""
+    await seed_all()
+    return {"status": "seeded"}
