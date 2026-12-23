@@ -218,5 +218,9 @@ async def trigger_agent_process(db: AsyncSession = Depends(get_db)):
 @router.post("/seed", dependencies=[Depends(_require_admin)])
 async def trigger_seed():
     """Re-seed the database with demo data. Drops all tables first."""
-    await seed_all()
-    return {"status": "seeded"}
+    import traceback
+    try:
+        await seed_all()
+        return {"status": "seeded"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}\n{traceback.format_exc()[-500:]}")
