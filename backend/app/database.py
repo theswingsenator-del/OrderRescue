@@ -31,6 +31,15 @@ def get_session_factory() -> async_sessionmaker:
     return _async_session
 
 
+async def reset_pool():
+    """Dispose engine pool and clear singletons so next call creates fresh ones."""
+    global _engine, _async_session
+    if _engine is not None:
+        await _engine.dispose()
+    _engine = None
+    _async_session = None
+
+
 async def get_db() -> AsyncSession:
     """FastAPI dependency that yields an async database session."""
     factory = get_session_factory()

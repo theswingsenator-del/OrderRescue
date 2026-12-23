@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import _get_engine, get_session_factory
+from app.database import _get_engine, get_session_factory, reset_pool
 from app.models import (
     Base,
     CourierEvent,
@@ -479,6 +479,10 @@ async def seed_all():
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+
+    # asyncpg caches enum type OIDs per connection; after drop+create the OIDs
+    # change, so reset the pool to force fresh connections.
+    await reset_pool()
 
     session_factory = get_session_factory()
     async with session_factory() as db:
