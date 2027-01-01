@@ -20,7 +20,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import _get_engine, get_session_factory, reset_pool
+from app.database import _get_engine, get_session_factory
 from app.models import (
     Base,
     CourierEvent,

@@ -70,7 +70,7 @@ The guard runs pure Python — no model call, no prompt, no latency, no cost. It
 
 ### Why action rules are in code
 
-The prompt asks the model to pick appropriate actions. But prompts are suggestions — code is a wall. The `ALLOWED_ACTIONS` dict enforces which actions each incident type permits. A customer inquiry can never trigger a refund flag, no matter what the model outputs. This is the defence you can point to in an interview.
+The prompt asks the model to pick appropriate actions. But prompts are suggestions — code is a wall. The `ALLOWED_ACTIONS` dict enforces which actions each incident type permits. A customer inquiry can never trigger a refund flag, no matter what the model outputs.
 
 ## Observability
 
@@ -181,7 +181,7 @@ cd frontend && npm install && npm run dev
 
 Dashboard at `http://localhost:3000`. Backend API at `http://localhost:8000/api`.
 
-The simulate button and approval actions require the admin key (default: `orderrescue-admin-dev`).
+The simulate button and approval actions require an admin key (set via `ADMIN_KEY` env var).
 
 ## Project structure
 
@@ -228,11 +228,4 @@ frontend/
 - **Policy updates**: policies are seeded as chunks. A production version would watch markdown files and re-embed on change.
 - **Eval coverage**: 25 scenarios is a start. A production agent needs hundreds, with regression tests for every guard failure found in production.
 
-## 2-minute demo script
 
-1. Open the dashboard. Show the incidents list — seeded problems are already detected.
-2. Click any incident. Walk through the trace: tool calls on the left, policy chunks on the right, guard result.
-3. Go to Approvals. Show a pending draft. Edit it, approve it.
-4. Go to Simulate. Pick "Stuck Order". Enter the admin key. Click Simulate Problem. Watch the progress: inject → check → agent → done.
-5. Click "View Trace" to see the new run. Point out the guard passed, the cost, the cited policy.
-6. Go to Metrics. Show the numbers: runs, guard rejection rate, cost per resolved.
