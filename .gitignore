@@ -39,3 +39,7 @@ pgdata/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Playwright
+test-results/
+playwright-report/
