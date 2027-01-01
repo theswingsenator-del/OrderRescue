@@ -218,6 +218,6 @@ async def trigger_agent_process(db: AsyncSession = Depends(get_db)):
 @router.post("/seed", dependencies=[Depends(_require_admin)])
 async def trigger_seed():
     """Re-seed the database with demo data. Truncates and repopulates."""
-    await seed_all()
+    await seed_all(force=True)
     await reset_pool()
     return {"status": "seeded"}

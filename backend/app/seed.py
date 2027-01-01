@@ -472,15 +472,19 @@ async def seed_policies(db: AsyncSession) -> None:
     await db.flush()
 
 
-async def seed_all():
-    """Run the full seed: drop and recreate tables, then populate."""
+async def seed_all(force: bool = False):
+    """Seed demo data. Skips if orders already exist (unless force=True)."""
     engine = _get_engine()
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        # create_all is idempotent (IF NOT EXISTS) — safe on existing schema.
         await conn.run_sync(Base.metadata.create_all)
-        # TRUNCATE instead of drop+create: avoids invalidating asyncpg's
-        # prepared statement cache across the connection pool.
+
+        if not force:
+            result = await conn.execute(text("SELECT 1 FROM orders LIMIT 1"))
+            if result.first() is not None:
+                print("Database already seeded — skipping. Use --reset to force.")
+                return
+
         tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
 
@@ -524,6 +528,7 @@ async def seed_all():
 
 if __name__ == "__main__":
     import sys
-    if "--reset" in sys.argv:
+    force = "--reset" in sys.argv
+    if force:
         print("Resetting demo data...")
-    asyncio.run(seed_all())
+    asyncio.run(seed_all(force=force))
