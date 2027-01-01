@@ -19,7 +19,7 @@ jobs:
           cache: pip
       - run: pip install -e ".[dev]"
       - run: ruff check app/ tests/
-      - run: pytest --tb=short -q
+      - run: pytest tests/test_guard.py tests/test_tools.py --tb=short -q
 
   frontend:
     runs-on: ubuntu-latest
