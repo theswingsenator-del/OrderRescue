@@ -138,7 +138,7 @@ The 8 remaining misses (4 scenarios) are genuine bugs:
 | `noaction_02` | `no_action` | `retry_payment_link_draft` | Order already cancelled — sending a retry link makes no sense |
 | `edge_03` | `open_ticket` | `draft_customer_message` | Email sender doesn't match the order's customer — should escalate, not reply to a stranger |
 
-**Fixes applied** (prompt decision rules added for all 4 bugs): max-retry threshold, cancelled-order gate, 24h-too-early rule, sender-name verification. 5 fresh scenarios (`fresh_01`–`fresh_05`) added after fixes — the model hasn't seen them. The rerun below is after these fixes, on all 30 scenarios, and that's stated honestly.
+**Fixes applied** (prompt decision rules added for all 4 bugs): max-retry threshold, cancelled-order gate, 24h-too-early rule, sender-name verification. 5 fresh scenarios (`fresh_01`–`fresh_05`) added after fixes — the model hasn't seen them.
 
 ### What the eval covers (30 scenarios)
 
