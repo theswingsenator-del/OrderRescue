@@ -8,7 +8,6 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 
-import pytest
 import pytest_asyncio
 from sqlalchemy import Text, TypeDecorator, event, String
 from sqlalchemy.dialects.postgresql import JSONB, UUID

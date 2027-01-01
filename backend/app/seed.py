@@ -509,7 +509,7 @@ async def seed_all():
         await db.commit()
 
         # Summary
-        print(f"\nSeeded:")
+        print("\nSeeded:")
         print(f"  {len(orders)} orders")
         counts = {}
         for o in orders:
@@ -517,9 +517,9 @@ async def seed_all():
             counts[s] = counts.get(s, 0) + 1
         for status, count in sorted(counts.items()):
             print(f"    {status}: {count}")
-        print(f"  15 customer emails (5 inquiries, 3 complaints, 2 payment, 2 product, 3 adversarial)")
-        print(f"  11 policy chunks across 5 documents")
-        print(f"\nDone. The store is ready for demos.")
+        print("  15 customer emails (5 inquiries, 3 complaints, 2 payment, 2 product, 3 adversarial)")
+        print("  11 policy chunks across 5 documents")
+        print("\nDone. The store is ready for demos.")
 
 
 if __name__ == "__main__":

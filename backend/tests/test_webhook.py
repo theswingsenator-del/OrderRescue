@@ -2,15 +2,14 @@
 
 import hashlib
 import hmac
-import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Incident, IncidentType, Order, OrderStatus, Payment, PaymentStatus
+from app.models import Incident, IncidentType, Order, Payment, PaymentStatus
 from app.webhook import verify_paystack_signature
 
 SECRET = "sk_test_orderrescue_demo_secret_key"

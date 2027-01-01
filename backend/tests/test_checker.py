@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.checker import check_stuck_orders
-from app.models import Incident, IncidentStatus, IncidentType, Order, OrderStatus
+from app.models import Incident, IncidentType, Order, OrderStatus
 
 NOW = datetime(2026, 12, 21, 12, 0, 0, tzinfo=timezone.utc)
 

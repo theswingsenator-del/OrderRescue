@@ -1,7 +1,5 @@
 """Tests for the guard module: fact-checking, citation, action rules, no-policy."""
 
-import pytest
-
 from app.guard import (
     check_action_rules,
     check_citations,
@@ -9,7 +7,7 @@ from app.guard import (
     check_no_policy,
     run_guard,
 )
-from app.models import ActionType, IncidentType
+from app.models import IncidentType
 
 
 class TestCheckFacts:

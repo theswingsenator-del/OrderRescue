@@ -12,14 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import run_agent
 from app.models import (
     ActionType,
-    AgentRun,
     ApprovalQueueItem,
     ApprovalStatus,
     Incident,
     IncidentStatus,
     IncidentType,
     Order,
-    OrderStatus,
     Payment,
     PaymentStatus,
 )

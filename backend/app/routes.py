@@ -9,9 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import process_open_incidents, run_agent
 from app.checker import run_all_checks
 from app.config import settings
-from app.database import reset_pool
-from app.seed import seed_all
-from app.database import get_db
+from app.database import get_db, reset_pool
 from app.models import (
     AgentRun,
     ApprovalQueueItem,
@@ -27,6 +25,7 @@ from app.schemas import (
     IncidentOut,
     OrderOut,
 )
+from app.seed import seed_all
 
 router = APIRouter(tags=["api"])
 
