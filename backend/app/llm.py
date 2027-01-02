@@ -148,8 +148,8 @@ async def get_embedding(text: str, model: str = EMBEDDING_MODEL) -> list[float]:
 # ── Main call with fallback ─────────────────────────────────────────────────
 
 PROVIDERS = {
-    "openai": {"call": _call_openai, "default_model": "gpt-4o-mini"},
-    "gemini": {"call": _call_gemini, "default_model": "gemini-2.5-flash"},
+    "openai": {"call": _call_openai, "default_model": "gpt-4o-mini", "key": "openai_api_key"},
+    "gemini": {"call": _call_gemini, "default_model": "gemini-2.5-flash", "key": "gemini_api_key"},
 }
 
 FALLBACK_ORDER = {"openai": "gemini", "gemini": "openai"}
@@ -178,12 +178,17 @@ async def llm_call(
         return await primary["call"](messages, mdl, mtok)
     except Exception as e:
         logger.warning("Primary LLM (%s/%s) failed: %s. Trying fallback.", prov, mdl, e)
+        primary_error = e
 
     fallback_prov = FALLBACK_ORDER.get(prov)
     if not fallback_prov:
-        raise
+        raise primary_error
     fb = PROVIDERS[fallback_prov]
     fb_model = fb["default_model"]
+
+    if not getattr(settings, fb["key"]):
+        logger.error("Fallback LLM (%s) has no API key configured. Not retrying.", fallback_prov)
+        raise primary_error
 
     try:
         return await fb["call"](messages, fb_model, mtok)
