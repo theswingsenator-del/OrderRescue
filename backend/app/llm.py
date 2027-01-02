@@ -125,7 +125,7 @@ async def _call_gemini(messages: list[dict], model: str, max_tokens: int) -> LLM
 
 # ── Embedding (Gemini only — fixed provider) ────────────────────────────────
 
-EMBEDDING_MODEL = "models/text-embedding-004"
+EMBEDDING_MODEL = "models/gemini-embedding-001"
 EMBEDDING_DIM = 768
 
 
@@ -134,7 +134,11 @@ async def get_embedding(text: str, model: str = EMBEDDING_MODEL) -> list[float]:
     url = f"https://generativelanguage.googleapis.com/v1beta/{model}:embedContent"
     headers = {"Content-Type": "application/json"}
     params = {"key": settings.gemini_api_key}
-    payload = {"model": model, "content": {"parts": [{"text": text}]}}
+    payload = {
+        "model": model,
+        "content": {"parts": [{"text": text}]},
+        "outputDimensionality": EMBEDDING_DIM,
+    }
     async with httpx.AsyncClient(timeout=30) as client:
         resp = await client.post(url, headers=headers, params=params, json=payload)
         resp.raise_for_status()

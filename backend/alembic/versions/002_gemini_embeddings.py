@@ -1,4 +1,4 @@
-"""Switch policy chunk embeddings from OpenAI (1536-dim) to Gemini text-embedding-004 (768-dim).
+"""Switch policy chunk embeddings from OpenAI (1536-dim) to Gemini gemini-embedding-001 (768-dim, truncated).
 
 Revision ID: 002
 Revises: 001
@@ -22,9 +22,9 @@ def upgrade() -> None:
     op.execute("ALTER TABLE policy_chunks ADD COLUMN embedding vector(768)")
     op.execute(
         "ALTER TABLE policy_chunks ALTER COLUMN embedding_model "
-        "SET DEFAULT 'models/text-embedding-004'"
+        "SET DEFAULT 'models/gemini-embedding-001'"
     )
-    op.execute("UPDATE policy_chunks SET embedding_model = 'models/text-embedding-004'")
+    op.execute("UPDATE policy_chunks SET embedding_model = 'models/gemini-embedding-001'")
 
 
 def downgrade() -> None:

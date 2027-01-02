@@ -225,9 +225,10 @@ class ApprovalQueueItem(Base):
 class PolicyChunk(Base):
     """RAG: store policy documents chunked and embedded into pgvector.
 
-    The embedding model is fixed to Gemini text-embedding-004 (768 dims) even when the chat model
-    switches between providers. Storing the model name on each chunk means a future migration to a
-    different embedding model can re-embed only the chunks that need it.
+    The embedding model is fixed to Gemini gemini-embedding-001 (truncated to 768 dims via
+    outputDimensionality) even when the chat model switches between providers. Storing the model
+    name on each chunk means a future migration to a different embedding model can re-embed only
+    the chunks that need it.
     """
     __tablename__ = "policy_chunks"
 
@@ -235,8 +236,8 @@ class PolicyChunk(Base):
     source_file = Column(String(200), nullable=False)      # e.g. "policies/refunds.md"
     heading = Column(String(300), default="")               # the section heading
     content = Column(Text, nullable=False)                  # the chunk text
-    embedding_model = Column(String(100), default="models/text-embedding-004")  # which model made this vector
-    embedding = Column(Vector(768), nullable=True)          # text-embedding-004 = 768 dims
+    embedding_model = Column(String(100), default="models/gemini-embedding-001")  # which model made this vector
+    embedding = Column(Vector(768), nullable=True)          # gemini-embedding-001 truncated to 768 dims
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (
