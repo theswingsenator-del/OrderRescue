@@ -123,20 +123,22 @@ async def _call_gemini(messages: list[dict], model: str, max_tokens: int) -> LLM
     )
 
 
-# ── Embedding (OpenAI only — fixed provider) ───────────────────────────────
+# ── Embedding (Gemini only — fixed provider) ────────────────────────────────
+
+EMBEDDING_MODEL = "models/text-embedding-004"
+EMBEDDING_DIM = 768
 
 
-async def get_embedding(text: str, model: str = "text-embedding-3-small") -> list[float]:
-    """Get a 1536-dim embedding. Always uses OpenAI regardless of chat provider."""
-    url = "https://api.openai.com/v1/embeddings"
-    headers = {
-        "Authorization": f"Bearer {settings.openai_api_key}",
-        "Content-Type": "application/json",
-    }
+async def get_embedding(text: str, model: str = EMBEDDING_MODEL) -> list[float]:
+    """Get a 768-dim embedding. Always uses Gemini regardless of chat provider."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/{model}:embedContent"
+    headers = {"Content-Type": "application/json"}
+    params = {"key": settings.gemini_api_key}
+    payload = {"model": model, "content": {"parts": [{"text": text}]}}
     async with httpx.AsyncClient(timeout=30) as client:
-        resp = await client.post(url, headers=headers, json={"model": model, "input": text})
+        resp = await client.post(url, headers=headers, params=params, json=payload)
         resp.raise_for_status()
-        return resp.json()["data"][0]["embedding"]
+        return resp.json()["embedding"]["values"]
 
 
 # ── Main call with fallback ─────────────────────────────────────────────────

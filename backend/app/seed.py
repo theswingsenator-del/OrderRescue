@@ -17,7 +17,7 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import _get_engine, get_session_factory
@@ -467,9 +467,29 @@ async def seed_policies(db: AsyncSession) -> None:
                 source_file=policy["source"],
                 heading=heading,
                 content=content,
-                embedding=None,  # will be filled in stage 2 when LLM is connected
+                embedding=None,  # filled in by embed_policy_chunks below
             ))
     await db.flush()
+
+    await embed_policy_chunks(db)
+
+
+async def embed_policy_chunks(db: AsyncSession) -> int:
+    """Embed any policy chunks missing an embedding. Returns how many were embedded.
+
+    Safe to call on every wake: chunks that already have an embedding are left alone.
+    """
+    from app.llm import get_embedding
+
+    from app.llm import EMBEDDING_MODEL
+
+    result = await db.execute(select(PolicyChunk).where(PolicyChunk.embedding.is_(None)))
+    chunks = result.scalars().all()
+    for chunk in chunks:
+        chunk.embedding = await get_embedding(f"{chunk.heading}: {chunk.content}")
+        chunk.embedding_model = EMBEDDING_MODEL
+    await db.flush()
+    return len(chunks)
 
 
 async def seed_all(force: bool = False):
@@ -482,7 +502,13 @@ async def seed_all(force: bool = False):
         if not force:
             result = await conn.execute(text("SELECT 1 FROM orders LIMIT 1"))
             if result.first() is not None:
-                print("Database already seeded — skipping. Use --reset to force.")
+                print("Database already seeded — skipping. Backfilling any missing embeddings.")
+                session_factory = get_session_factory()
+                async with session_factory() as db:
+                    n = await embed_policy_chunks(db)
+                    await db.commit()
+                    if n:
+                        print(f"  Embedded {n} policy chunk(s) that were missing embeddings.")
                 return
 
         tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))

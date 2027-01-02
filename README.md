@@ -159,7 +159,7 @@ Run the eval: `make eval`
 | Database | PostgreSQL 16 + pgvector |
 | Frontend | Next.js 16 (App Router), TypeScript, Tailwind 4 |
 | LLM | Provider-agnostic: OpenAI + Gemini, auto-fallback |
-| Embedding | OpenAI text-embedding-3-small (fixed — chat models switch, embeddings stay fixed) |
+| Embedding | Gemini text-embedding-004 (fixed — chat models switch, embeddings stay fixed) |
 | Tests | pytest (47 backend), Playwright (3 e2e) |
 | Infra | Docker Compose (local), Render + Neon + Vercel (deploy) |
 
@@ -217,7 +217,7 @@ frontend/
 - **Demo locking**: the simulate button, approval actions, and agent triggers all require the `X-Admin-Key` header.
 - **Secrets**: LLM keys are environment variables on the server, never in the frontend or the repo. The `.env.example` has empty placeholders only.
 - **Hosting**: backend on Render (free tier), Postgres on Neon (free tier, pgvector supported), frontend on Vercel. Render's free tier sleeps when idle — the first load after a quiet period takes about a minute to wake up.
-- **Embedding model**: the chat model switches between providers, but embeddings always use OpenAI's `text-embedding-3-small`. Each policy chunk stores which model embedded it. Changing the embedding model means re-embedding all chunks.
+- **Embedding model**: the chat model switches between providers, but embeddings always use Gemini's `text-embedding-004`. Each policy chunk stores which model embedded it. Changing the embedding model means re-embedding all chunks.
 
 ## Known limits and what I'd do next
 

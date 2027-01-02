@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api, Incident, AgentRun, ToolCall } from "../../lib/api";
 import { getAdminKey, setAdminKey } from "../../lib/admin-key";
+import { useWakingLabel } from "../../lib/useWakingLabel";
 import { Badge, ago } from "../../page";
 
 const ACTION_LABEL: Record<string, string> = {
@@ -227,6 +228,7 @@ function IncidentDetailInner() {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [adminKey, setKey] = useState("");
+  const waitingLabel = useWakingLabel(loading);
 
   const load = () => {
     Promise.all([api.incident(id), api.runs(id)])
@@ -250,7 +252,7 @@ function IncidentDetailInner() {
       .finally(() => setRunning(false));
   };
 
-  if (loading) return <div className="text-center py-16" style={{ color: "var(--muted)" }}>Loading...</div>;
+  if (loading) return <div className="text-center py-16" style={{ color: "var(--muted)" }}>{waitingLabel}</div>;
   if (!incident) return <div className="text-center py-16" style={{ color: "var(--danger)" }}>Incident not found</div>;
 
   return (

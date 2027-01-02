@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, Metrics } from "../lib/api";
+import { useWakingLabel } from "../lib/useWakingLabel";
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -22,6 +23,7 @@ export default function MetricsPage() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const waitingLabel = useWakingLabel(loading);
 
   useEffect(() => {
     api
@@ -31,7 +33,7 @@ export default function MetricsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <div className="text-center py-16" style={{ color: "var(--muted)" }}>Loading...</div>;
+  if (loading) return <div className="text-center py-16" style={{ color: "var(--muted)" }}>{waitingLabel}</div>;
   if (error) return <div className="p-4 rounded-lg" style={{ background: "var(--danger-light)", color: "var(--danger)" }}>{error}</div>;
   if (!metrics) return null;
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, Incident } from "./lib/api";
+import { useWakingLabel } from "./lib/useWakingLabel";
 
 const STATUS_COLOR: Record<string, { bg: string; fg: string }> = {
   open: { bg: "var(--danger-light)", fg: "var(--danger)" },
@@ -46,6 +47,7 @@ export default function IncidentsPage() {
   const [filter, setFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const waitingLabel = useWakingLabel(loading);
 
   useEffect(() => {
     setLoading(true);
@@ -84,7 +86,7 @@ export default function IncidentsPage() {
       )}
 
       {loading ? (
-        <div className="text-center py-16" style={{ color: "var(--muted)" }}>Loading...</div>
+        <div className="text-center py-16" style={{ color: "var(--muted)" }}>{waitingLabel}</div>
       ) : incidents.length === 0 ? (
         <div className="text-center py-16" style={{ color: "var(--muted)" }}>No incidents found</div>
       ) : (

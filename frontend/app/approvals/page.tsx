@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, Approval } from "../lib/api";
 import { getAdminKey, setAdminKey } from "../lib/admin-key";
+import { useWakingLabel } from "../lib/useWakingLabel";
 import { Badge, ago } from "../page";
 
 const ACTION_LABEL: Record<string, string> = {
@@ -19,6 +20,7 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const waitingLabel = useWakingLabel(loading);
   const [editDraft, setEditDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [adminKey, setKey] = useState("");
@@ -87,7 +89,7 @@ export default function ApprovalsPage() {
       )}
 
       {loading ? (
-        <div className="text-center py-16" style={{ color: "var(--muted)" }}>Loading...</div>
+        <div className="text-center py-16" style={{ color: "var(--muted)" }}>{waitingLabel}</div>
       ) : approvals.length === 0 ? (
         <div className="text-center py-16" style={{ color: "var(--muted)" }}>No approvals found</div>
       ) : (
