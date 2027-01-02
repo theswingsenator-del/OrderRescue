@@ -88,6 +88,19 @@ class TestCheckCitations:
         result = check_citations({"cited_policies": []}, [])
         assert result.passed
 
+    def test_valid_citation_by_combined_source_and_heading(self):
+        """Model sometimes cites as 'source_file | heading' instead of either alone."""
+        chunks = [{"chunk_id": "abc", "heading": "Shipping Issues", "source_file": "policies/shipping.md", "content": "stuff"}]
+        agent_output = {"cited_policies": ["policies/shipping.md | Shipping Issues"]}
+        result = check_citations(agent_output, chunks)
+        assert result.passed
+
+    def test_hallucinated_combined_citation_fails(self):
+        chunks = [{"chunk_id": "abc", "heading": "Shipping Issues", "source_file": "policies/shipping.md", "content": "stuff"}]
+        agent_output = {"cited_policies": ["policies/refunds.md | Refund Eligibility"]}
+        result = check_citations(agent_output, chunks)
+        assert not result.passed
+
 
 class TestRunGuard:
     def test_all_good(self):

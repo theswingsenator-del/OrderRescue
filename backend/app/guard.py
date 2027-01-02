@@ -186,17 +186,20 @@ def check_citations(agent_output: dict, retrieved_chunks: list[dict]) -> GuardRe
         return GuardResult(passed=True)
 
     retrieved_ids = {c["chunk_id"] for c in retrieved_chunks}
-    retrieved_headings = {_normalize(c.get("heading", "")) for c in retrieved_chunks}
-    retrieved_sources = {_normalize(c.get("source_file", "")) for c in retrieved_chunks}
 
     problems = []
     for cite in cited_policies:
-        # Accept match by chunk_id, heading, or source file
+        # Accept match by chunk_id, or by heading/source file appearing anywhere in the
+        # citation string — the model sometimes cites as "source_file | heading" rather
+        # than either field alone.
         cite_norm = _normalize(cite)
-        if (cite in retrieved_ids
-                or cite_norm in retrieved_headings
-                or cite_norm in retrieved_sources
-                or any(cite_norm in _normalize(c.get("content", "")) for c in retrieved_chunks)):
+        matched = cite in retrieved_ids or any(
+            (heading := _normalize(c.get("heading", ""))) and heading in cite_norm
+            or (source := _normalize(c.get("source_file", ""))) and source in cite_norm
+            or cite_norm in _normalize(c.get("content", ""))
+            for c in retrieved_chunks
+        )
+        if matched:
             continue
         problems.append(f"Cited policy '{cite[:60]}' was not in retrieved chunks")
 
