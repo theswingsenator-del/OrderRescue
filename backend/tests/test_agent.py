@@ -166,6 +166,50 @@ class TestAgentRun:
         assert run.guard_passed is True  # second attempt passes
 
     @pytest.mark.asyncio
+    async def test_malformed_json_triggers_retry_not_crash(self, db: AsyncSession, sample_order: Order):
+        """A truncated/malformed LLM response is treated like a guard rejection, not a crash."""
+        from app.llm import LLMResponse
+
+        good_response = json.loads(MOCK_LLM_RESPONSE)
+        call_count = 0
+
+        async def side_effect(messages, **kwargs):
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                raise json.JSONDecodeError("Unterminated string", '{"action": "open_ticket"', 20)
+            resp = LLMResponse(text="", input_tokens=100, output_tokens=50, cost_usd=0.0001, model="gpt-4o-mini", provider="openai")
+            return good_response, resp
+
+        incident = Incident(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            incident_type=IncidentType.stuck_order,
+            status=IncidentStatus.open,
+        )
+        db.add(incident)
+
+        payment = Payment(
+            id=uuid.uuid4(),
+            order_id=sample_order.id,
+            paystack_reference="PAY-TEST-003",
+            amount_kobo=850000,
+            status=PaymentStatus.success,
+            paid_at=NOW - timedelta(hours=60),
+            created_at=NOW - timedelta(hours=60),
+        )
+        db.add(payment)
+        await db.commit()
+
+        with patch("app.agent.llm_json_call", new_callable=AsyncMock, side_effect=side_effect), \
+             patch("app.agent.retrieve_policy_chunks", new_callable=AsyncMock, return_value=MOCK_CHUNKS):
+            run = await run_agent(db, incident.id)
+
+        assert run.is_retry is True
+        assert call_count == 2
+        assert run.guard_passed is True  # retry succeeded with valid JSON
+
+    @pytest.mark.asyncio
     async def test_cost_cap_halts_run(self, db: AsyncSession, sample_order: Order):
         """When per-run cost limit is exceeded, the run raises CostLimitExceeded."""
         from app.agent import CostLimitExceeded

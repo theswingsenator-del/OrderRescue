@@ -15,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.guard import run_guard
+from app.guard import GuardResult, run_guard
 from app.llm import llm_json_call
 from app.models import (
     ActionType,
@@ -202,15 +202,23 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
             )
 
     _check_cost_before(settings.llm_max_tokens)
-    agent_output, llm_meta = await _decide(incident, tool_calls, chunks)
+    try:
+        agent_output, llm_meta = await _decide(incident, tool_calls, chunks)
+    except json.JSONDecodeError as e:
+        # A truncated or malformed response is treated like a guard rejection —
+        # it gets the same one retry, with the parse error as the reason.
+        logger.warning("Model response was not valid JSON: %s. Retrying.", e)
+        agent_output = {"action": None, "action_payload": {}, "cited_facts": [], "cited_policies": []}
+        llm_meta = {"model": "", "provider": "", "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+        guard_result = GuardResult(passed=False, reason=f"Model response was not valid JSON: {e}")
+    else:
+        # GUARD
+        guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
     accumulated_cost = llm_meta["cost_usd"]
 
     # Post-call check
     if cost_limit > 0 and accumulated_cost > cost_limit:
         raise CostLimitExceeded(f"Run cost ${accumulated_cost:.4f} exceeds limit ${cost_limit:.4f}")
-
-    # GUARD
-    guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
     is_retry = False
     if not guard_result.passed:
@@ -218,9 +226,19 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
         _check_cost_before(settings.llm_max_tokens)
 
         is_retry = True
-        agent_output, retry_meta = await _decide(
-            incident, tool_calls, chunks, retry_reason=guard_result.reason,
-        )
+        try:
+            agent_output, retry_meta = await _decide(
+                incident, tool_calls, chunks, retry_reason=guard_result.reason,
+            )
+        except json.JSONDecodeError as e:
+            # Already used the one retry — surface this as a final guard failure
+            # instead of crashing the run.
+            logger.warning("Retry response was also not valid JSON: %s.", e)
+            retry_meta = {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "model": llm_meta["model"]}
+            guard_result = GuardResult(passed=False, reason=f"Model response was not valid JSON (after retry): {e}")
+        else:
+            guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
+
         # Accumulate costs
         llm_meta["input_tokens"] += retry_meta["input_tokens"]
         llm_meta["output_tokens"] += retry_meta["output_tokens"]
@@ -231,8 +249,6 @@ async def run_agent(db: AsyncSession, incident_id: uuid.UUID) -> AgentRun:
         # Post-call check after retry
         if cost_limit > 0 and accumulated_cost > cost_limit:
             raise CostLimitExceeded(f"Run cost ${accumulated_cost:.4f} exceeds limit ${cost_limit:.4f} after retry")
-
-        guard_result = run_guard(agent_output, tool_calls, chunks, incident_type=incident.incident_type)
 
     action = _parse_action(agent_output)
     elapsed_ms = int((time.monotonic() - start) * 1000)
